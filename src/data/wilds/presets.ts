@@ -13,6 +13,36 @@ export function createDefaultWildsSkillStates(): BuildConfig['skills'] {
 
 export const WILDS_PRESETS: readonly BuildPreset[] = [
   {
+    id: 'crit_balance',
+    name: '会心バランス型',
+    description: '白ゲージ無属性武器に超会心・挑戦者・弱点特効・渾身・連撃を積んだ標準例',
+    build: {
+      gameId: 'wilds',
+      weapon: {
+        weaponTypeId: 'long_sword',
+        baseAttack: 220,
+        baseAffinity: 15,
+        baseElement: 0,
+        sharpnessId: 'white',
+      },
+      target: {
+        motionValue: 35,
+        rawHitzone: 45,
+        elementHitzone: 20,
+      },
+      skills: {
+        ...createDefaultWildsSkillStates(),
+        attack_boost: { level: 3, uptime: 1 },
+        critical_eye: { level: 2, uptime: 1 },
+        critical_boost: { level: 5, uptime: 1 },
+        agitator: { level: 5, uptime: 0.7 },
+        weakness_exploit: { level: 5, uptime: 0.8 },
+        maximum_might: { level: 3, uptime: 0.7 },
+        burst: { level: 1, uptime: 0.8 },
+      },
+    },
+  },
+  {
     id: 'element_crit',
     name: '属性会心型',
     description: '手数武器（MV20）で属性攻撃強化・会心撃【属性】・連撃・災禍転福を組んだ例',
@@ -40,36 +70,6 @@ export const WILDS_PRESETS: readonly BuildPreset[] = [
         maximum_might: { level: 3, uptime: 0.6 },
         burst: { level: 5, uptime: 0.85 },
         coalescence: { level: 3, uptime: 0.3 },
-      },
-    },
-  },
-  {
-    id: 'crit_balance',
-    name: '会心バランス型',
-    description: '白ゲージ無属性武器に超会心・挑戦者・弱点特効・渾身・連撃を積んだ標準例',
-    build: {
-      gameId: 'wilds',
-      weapon: {
-        weaponTypeId: 'long_sword',
-        baseAttack: 220,
-        baseAffinity: 15,
-        baseElement: 0,
-        sharpnessId: 'white',
-      },
-      target: {
-        motionValue: 35,
-        rawHitzone: 45,
-        elementHitzone: 20,
-      },
-      skills: {
-        ...createDefaultWildsSkillStates(),
-        attack_boost: { level: 3, uptime: 1 },
-        critical_eye: { level: 2, uptime: 1 },
-        critical_boost: { level: 5, uptime: 1 },
-        agitator: { level: 5, uptime: 0.7 },
-        weakness_exploit: { level: 5, uptime: 0.8 },
-        maximum_might: { level: 3, uptime: 0.7 },
-        burst: { level: 1, uptime: 0.8 },
       },
     },
   },

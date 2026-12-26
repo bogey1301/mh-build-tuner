@@ -1,4 +1,4 @@
-import type { BuildPreset, GameDataset, GameId } from '../core/types'
+import type { GameDataset, GameId } from '../core/types'
 import { AVAILABLE_GAMES } from '../data'
 
 /**
@@ -6,23 +6,14 @@ import { AVAILABLE_GAMES } from '../data'
  */
 interface HeaderProps {
   readonly currentGame: GameDataset
-  readonly presets: readonly BuildPreset[]
-  readonly activePresetId: string | null
   readonly onChangeGame: (gameId: GameId) => void
-  readonly onApplyPreset: (preset: BuildPreset) => void
 }
 
 /**
  * 画面上部のヘッダー。
- * タイトル、将来の作品切替セレクター、サンプルプリセット読込ボタンを配置する。
+ * タイトルと将来の作品切替セレクターを配置する。
  */
-export function Header({
-  currentGame,
-  presets,
-  activePresetId,
-  onChangeGame,
-  onApplyPreset,
-}: HeaderProps) {
+export function Header({ currentGame, onChangeGame }: HeaderProps) {
   return (
     <header className="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
@@ -59,30 +50,6 @@ export function Header({
               </option>
             ))}
           </select>
-
-          <span className="hidden h-5 w-px bg-slate-800 sm:inline-block" />
-
-          {/* プリセット読込ボタン群 */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {presets.map((preset) => {
-              const isActive = preset.id === activePresetId
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  title={preset.description}
-                  onClick={() => onApplyPreset(preset)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                    isActive
-                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                      : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
-                  }`}
-                >
-                  {preset.name}
-                </button>
-              )
-            })}
-          </div>
         </div>
       </div>
     </header>

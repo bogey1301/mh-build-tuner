@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { resolveWeaponType } from '../core/calculator'
 import { BUILD_LIMITS } from '../core/math'
 import type {
+  BuildPreset,
   GameDataset,
   TargetConditions,
   WeaponStats,
@@ -14,8 +15,11 @@ interface WeaponFormProps {
   readonly dataset: GameDataset
   readonly weapon: WeaponStats
   readonly target: TargetConditions
+  readonly presets: readonly BuildPreset[]
+  readonly activePresetId: string | null
   readonly onUpdateWeapon: (patch: Partial<WeaponStats>) => void
   readonly onUpdateTarget: (patch: Partial<TargetConditions>) => void
+  readonly onApplyPreset: (preset: BuildPreset) => void
 }
 
 /**
@@ -48,8 +52,11 @@ export function WeaponForm({
   dataset,
   weapon,
   target,
+  presets,
+  activePresetId,
   onUpdateWeapon,
   onUpdateTarget,
+  onApplyPreset,
 }: WeaponFormProps) {
   const [lastElement, setLastElement] = useState(() =>
     weapon.baseElement > 0 ? weapon.baseElement : 300,
@@ -63,28 +70,57 @@ export function WeaponForm({
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-100">武器ステータス</h2>
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="weapon-type"
-            className="text-xs font-medium text-slate-400"
-          >
-            武器種
-          </label>
-          <select
-            id="weapon-type"
-            value={currentWeaponType?.id ?? weapon.weaponTypeId}
-            onChange={(e) => onUpdateWeapon({ weaponTypeId: e.target.value })}
-            className="rounded-lg border border-amber-500/40 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-amber-200 focus:border-amber-400 focus:outline-none"
-          >
-            {dataset.weaponTypes.map((weaponType) => (
-              <option key={weaponType.id} value={weaponType.id}>
-                {weaponType.label}
-              </option>
-            ))}
-          </select>
+      <h2 className="mb-3.5 text-sm font-semibold text-slate-100">
+        武器ステータス
+      </h2>
+
+      {/* サンプルテンプレート読込（武器種ごと一括切替） */}
+      {presets.length > 0 && (
+        <div className="mb-3.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/50 px-3 py-2">
+          <span className="mr-1 text-[11px] font-medium text-slate-400">
+            テンプレート
+          </span>
+          {presets.map((preset) => {
+            const isActive = preset.id === activePresetId
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.description}
+                onClick={() => onApplyPreset(preset)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  isActive
+                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
+                }`}
+              >
+                {preset.name}
+              </button>
+            )
+          })}
         </div>
+      )}
+
+      {/* 武器種セレクター */}
+      <div className="mb-3.5 flex items-center gap-2.5">
+        <label
+          htmlFor="weapon-type"
+          className="text-xs font-medium text-slate-300"
+        >
+          武器種
+        </label>
+        <select
+          id="weapon-type"
+          value={currentWeaponType?.id ?? weapon.weaponTypeId}
+          onChange={(e) => onUpdateWeapon({ weaponTypeId: e.target.value })}
+          className="rounded-lg border border-amber-500/40 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-amber-200 focus:border-amber-400 focus:outline-none"
+        >
+          {dataset.weaponTypes.map((weaponType) => (
+            <option key={weaponType.id} value={weaponType.id}>
+              {weaponType.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="grid gap-3.5 sm:grid-cols-3">

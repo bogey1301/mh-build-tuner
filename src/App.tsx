@@ -38,10 +38,7 @@ function App() {
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <Header
         currentGame={dataset}
-        presets={dataset.presets}
-        activePresetId={activePresetId}
         onChangeGame={setGameId}
-        onApplyPreset={applyPreset}
       />
 
       <main className="mx-auto grid max-w-7xl gap-5 px-4 py-5 sm:px-6 lg:grid-cols-12 lg:items-start">
@@ -51,8 +48,11 @@ function App() {
             dataset={dataset}
             weapon={build.weapon}
             target={build.target}
+            presets={dataset.presets}
+            activePresetId={activePresetId}
             onUpdateWeapon={updateWeapon}
             onUpdateTarget={updateTarget}
+            onApplyPreset={applyPreset}
           />
           <SkillPanel
             skills={dataset.skills}
