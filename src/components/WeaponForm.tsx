@@ -89,7 +89,7 @@ export function WeaponForm({
 
       <div className="grid gap-3.5 sm:grid-cols-3">
         <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="mb-1.5 flex min-h-[22px] items-center justify-between gap-2">
             <label
               htmlFor="base-attack"
               className="block text-xs font-medium text-slate-300"
@@ -153,7 +153,7 @@ export function WeaponForm({
         <div>
           <label
             htmlFor="base-affinity"
-            className="mb-1.5 block text-xs font-medium text-slate-300"
+            className="mb-1.5 flex min-h-[22px] items-center text-xs font-medium text-slate-300"
           >
             武器会心率（%）
           </label>
@@ -172,7 +172,7 @@ export function WeaponForm({
 
         <div>
           <span
-            className={`mb-1.5 block text-xs font-medium ${
+            className={`mb-1.5 flex min-h-[22px] items-center text-xs font-medium ${
               isElementless ? 'text-slate-300' : 'text-violet-300'
             }`}
           >
