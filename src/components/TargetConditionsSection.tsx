@@ -102,17 +102,41 @@ export function TargetConditionsSection({
     (!ELEMENT_HITZONE_PRESETS.some((p) => p.value === target.elementHitzone) &&
       !isElementless)
 
+  const matchedMotionPreset = MOTION_VALUE_PRESETS.find(
+    (preset) => preset.value === target.motionValue,
+  )
+  const matchedRawPreset = RAW_HITZONE_PRESETS.find(
+    (preset) => preset.value === target.rawHitzone,
+  )
+  const matchedElementPreset = ELEMENT_HITZONE_PRESETS.find(
+    (preset) => preset.value === target.elementHitzone,
+  )
+  const summaryMotionLabel =
+    matchedMotionPreset?.label ?? `MV ${target.motionValue}`
+  const summaryRawLabel = matchedRawPreset?.label ?? `${target.rawHitzone}`
+  const summaryElementLabel =
+    matchedElementPreset?.label ?? `${target.elementHitzone}`
+
   return (
     <>
-      <div className="mt-4 rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-slate-200">
+      <details className="group/conditions mt-4 rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-200 transition hover:text-slate-50">
+          <span>
+            <span className="inline-block transition group-open/conditions:rotate-90">
+              ▸
+            </span>{' '}
             攻撃スタイル・肉質条件
-          </h3>
-          <span className="text-[11px] text-slate-400">
-            物理と属性のダメージ比率を決める目安
           </span>
-        </div>
+          <span className="rounded bg-slate-800/90 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+            {summaryMotionLabel} · 物理:{summaryRawLabel}
+            {!isElementless ? ` / 属性:${summaryElementLabel}` : ''}
+          </span>
+        </summary>
+
+        <div className="mt-3 border-t border-slate-800/80 pt-3">
+          <p className="mb-2.5 text-[11px] text-slate-400">
+            物理と属性のダメージ比率を決める目安
+          </p>
 
         {/* 抽象化された攻撃スタイル（代表モーション値）選択 */}
         <div className="mb-3">
@@ -382,7 +406,8 @@ export function TargetConditionsSection({
             </div>
           </details>
         </div>
-      </div>
+        </div>
+      </details>
 
       {/* 上級者向け詳細設定（既定は折りたたみ） */}
       <details className="group mt-4 rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5">
