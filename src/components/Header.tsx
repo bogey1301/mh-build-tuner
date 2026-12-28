@@ -1,5 +1,6 @@
 import type { GameDataset, GameId } from '../core/types'
 import { AVAILABLE_GAMES } from '../data'
+import { localizeGameName, useI18n } from '../i18n'
 
 /**
  * Header コンポーネントが受け取る Props（引数オブジェクトの型）。
@@ -11,9 +12,11 @@ interface HeaderProps {
 
 /**
  * 画面上部のヘッダー。
- * タイトルと将来の作品切替セレクターを配置する。
+ * タイトル、対象作品セレクター、表示言語切替（JA / EN）を配置する。
  */
 export function Header({ currentGame, onChangeGame }: HeaderProps) {
+  const { locale, t, setLocale } = useI18n()
+
   return (
     <header className="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
@@ -21,22 +24,52 @@ export function Header({ currentGame, onChangeGame }: HeaderProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl font-bold tracking-tight text-slate-50">
-                モンハン火力効率シミュレーター
+                {t.appTitle}
               </h1>
               <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-300">
-                期待値・スキル増減ランキング
+                {t.appBadge}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-400">
-              発動率スライダーで平均期待値と「削る／足すおすすめ順」を即座に計算
-            </p>
+            <p className="mt-0.5 text-xs text-slate-400">{t.appSubtitle}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* 言語切替（JA / EN） */}
+          <div
+            role="group"
+            aria-label={t.languageLabel}
+            className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={locale === 'ja'}
+              onClick={() => setLocale('ja')}
+              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                locale === 'ja'
+                  ? 'bg-amber-500/20 text-amber-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              JA
+            </button>
+            <button
+              type="button"
+              aria-pressed={locale === 'en'}
+              onClick={() => setLocale('en')}
+              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                locale === 'en'
+                  ? 'bg-amber-500/20 text-amber-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
           {/* 作品切替（将来のライズ・ワールド追加に対応） */}
           <label className="sr-only" htmlFor="game-selector">
-            対象作品
+            {t.gameSelectorLabel}
           </label>
           <select
             id="game-selector"
@@ -46,7 +79,7 @@ export function Header({ currentGame, onChangeGame }: HeaderProps) {
           >
             {AVAILABLE_GAMES.map((game) => (
               <option key={game.id} value={game.id}>
-                {game.name}
+                {localizeGameName(game, locale)}
               </option>
             ))}
           </select>

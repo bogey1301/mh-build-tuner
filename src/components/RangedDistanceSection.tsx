@@ -4,12 +4,7 @@ import {
 } from '../core/calculator'
 import { BUILD_LIMITS, clamp } from '../core/math'
 import type { GameDataset, TargetConditions } from '../core/types'
-
-const DISTANCE_UPTIME_PRESETS = [
-  { id: 'low', label: '低め', value: 0.6 },
-  { id: 'normal', label: '普通', value: 0.8 },
-  { id: 'high', label: '高め', value: 0.95 },
-] as const
+import { formatText, localizeRangedProfile, useI18n } from '../i18n'
 
 interface RangedDistanceSectionProps {
   readonly dataset: GameDataset
@@ -28,6 +23,13 @@ export function RangedDistanceSection({
   target,
   onUpdateTarget,
 }: RangedDistanceSectionProps) {
+  const { locale, t } = useI18n()
+  const distanceUptimePresets = [
+    { id: 'low', label: t.distanceLow, value: 0.6 },
+    { id: 'normal', label: t.distanceNormal, value: 0.8 },
+    { id: 'high', label: t.distanceHigh, value: 0.95 },
+  ] as const
+
   const criticalDistanceUptime = clamp(
     target.criticalDistanceUptime ?? BUILD_LIMITS.defaultCriticalDistanceUptime,
     BUILD_LIMITS.uptime.min,
@@ -37,12 +39,16 @@ export function RangedDistanceSection({
   const availableAmmoProfiles = getAvailableRangedAmmoProfiles(
     dataset,
     weaponTypeId,
-  )
-  const currentAmmoProfile = resolveRangedAmmoProfile(
+  ).map((p) => localizeRangedProfile(p, locale))
+  const rawCurrentAmmoProfile = resolveRangedAmmoProfile(
     dataset,
     weaponTypeId,
     target.rangedAmmoProfileId,
   )
+  const currentAmmoProfile = rawCurrentAmmoProfile
+    ? localizeRangedProfile(rawCurrentAmmoProfile, locale)
+    : undefined
+  const isTooFarPenalty = rawCurrentAmmoProfile?.penaltyTypeLabel === '遠すぎ'
   const outOfRangeMultiplier = clamp(
     currentAmmoProfile?.outOfRangeMultiplier ?? 1,
     0,
@@ -57,19 +63,20 @@ export function RangedDistanceSection({
     <div className="mt-4 rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-slate-200">
-          適正距離補正（遠距離武器・斬れ味なし）
+          {t.rangedTitle}
         </span>
         <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-amber-300">
-          実効物理距離倍率: ×{effectiveDistanceMultiplier.toFixed(2)}
+          {t.effectiveDistanceMultiplier}: ×
+          {effectiveDistanceMultiplier.toFixed(2)}
         </span>
       </div>
 
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
         <label
           htmlFor="ranged-ammo-profile"
-          className="w-28 shrink-0 text-[11px] text-slate-300"
+          className="w-32 shrink-0 text-[11px] text-slate-300"
         >
-          メイン弾種 / ビン
+          {t.mainAmmoLabel}
         </label>
         <select
           id="ranged-ammo-profile"
@@ -90,18 +97,21 @@ export function RangedDistanceSection({
       {currentAmmoProfile && (
         <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 tabular-nums text-slate-200">
-            適正距離（オレンジ照準）:{' '}
+            {t.criticalDistanceBadge}:{' '}
             <span className="font-semibold text-slate-50">×1.0</span>
           </span>
           <span className="text-slate-600">/</span>
           <span
             className={`rounded-md border px-2 py-0.5 tabular-nums ${
-              currentAmmoProfile.penaltyTypeLabel === '遠すぎ'
+              isTooFarPenalty
                 ? 'border-orange-500/40 bg-orange-500/15 text-orange-200'
                 : 'border-slate-600/80 bg-slate-800/90 text-slate-200'
             }`}
           >
-            適正距離外（白照準・{currentAmmoProfile.penaltyTypeLabel}）:{' '}
+            {formatText(t.outOfRangeBadge, {
+              penalty: currentAmmoProfile.penaltyTypeLabel,
+            })}
+            :{' '}
             <span className="font-semibold">
               ×{currentAmmoProfile.outOfRangeMultiplier.toFixed(1)}
             </span>
@@ -110,8 +120,10 @@ export function RangedDistanceSection({
       )}
 
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] text-slate-400">維持率の目安:</span>
-        {DISTANCE_UPTIME_PRESETS.map((preset) => {
+        <span className="text-[10px] text-slate-400">
+          {t.distancePresetLabel}
+        </span>
+        {distanceUptimePresets.map((preset) => {
           const isSelected =
             hasCloseRangePenalty &&
             Math.abs(criticalDistanceUptime - preset.value) < 0.005
@@ -138,9 +150,9 @@ export function RangedDistanceSection({
       <div className="flex items-center gap-3">
         <label
           htmlFor="critical-distance-uptime"
-          className="w-28 shrink-0 text-[11px] text-slate-300"
+          className="w-32 shrink-0 text-[11px] text-slate-300"
         >
-          適正距離維持率
+          {t.distanceUptimeLabel}
         </label>
         <input
           id="critical-distance-uptime"
@@ -169,7 +181,7 @@ export function RangedDistanceSection({
       <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
         {currentAmmoProfile?.note}
         <br />
-        ※ 射程外（OUT OF RANGE＝0）・弾／ビン固有の威力倍率は対象外です。
+        {t.distanceFootnote}
       </p>
     </div>
   )

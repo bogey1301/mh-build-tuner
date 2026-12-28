@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AdditionRankItem, SubtractionRankItem } from '../core/types'
+import { localizeSkillName, useI18n } from '../i18n'
 
 type RankingTab = 'subtraction' | 'addition'
 
@@ -176,6 +177,7 @@ export function RankingPanel({
   additionItems,
   onChangeSkillLevel,
 }: RankingPanelProps) {
+  const { locale, t } = useI18n()
   const [activeTab, setActiveTab] = useState<RankingTab>('subtraction')
 
   const maxLossRate = subtractionItems.reduce(
@@ -192,7 +194,7 @@ export function RankingPanel({
       {/* タブ切替ヘッダー */}
       <div
         role="tablist"
-        aria-label="ランキング表示切替"
+        aria-label={t.rankingAria}
         className="mb-3.5 grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1"
       >
         <button
@@ -206,7 +208,7 @@ export function RankingPanel({
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <span>削るおすすめ順</span>
+          <span>{t.tabCut}</span>
           <span className="rounded-full bg-slate-900/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-300">
             {subtractionItems.length}
           </span>
@@ -223,7 +225,7 @@ export function RankingPanel({
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <span>足すおすすめ順</span>
+          <span>{t.tabAdd}</span>
           <span className="rounded-full bg-slate-900/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-300">
             {additionItems.length}
           </span>
@@ -234,36 +236,34 @@ export function RankingPanel({
         <div>
           <div className="mb-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-              <p className="text-xs text-slate-400">
-                上のスキルほど、1Lv削った際の火力損失が小さい（生存・快適枠への入れ替え候補）
-              </p>
+              <p className="text-xs text-slate-400">{t.cutLead}</p>
               <span className="shrink-0 text-[11px] text-slate-400">
-                1Lvダウン時の損失
+                {t.cutRightLabel}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                ほぼなし（〜0.2%）
+                {t.cutLegendNone}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-amber-400" />
-                小（〜1.2%）
+                {t.cutLegendSmall}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-orange-400" />
-                中（〜2.5%）
+                {t.cutLegendMid}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-rose-500" />
-                大（2.5%超）
+                {t.cutLegendLarge}
               </span>
             </div>
           </div>
 
           {subtractionItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/50 px-4 py-8 text-center text-xs text-slate-400">
-              発動中のスキルがありません。左のパネルでスキルレベルを上げるとランキングが表示されます。
+              {t.cutEmpty}
             </div>
           ) : (
             <ol className="space-y-2">
@@ -271,7 +271,11 @@ export function RankingPanel({
                 <RankingItemRow
                   key={item.skillId}
                   rank={index + 1}
-                  skillName={item.skillName}
+                  skillName={localizeSkillName(
+                    item.skillId,
+                    item.skillName,
+                    locale,
+                  )}
                   currentLevel={item.currentLevel}
                   nextLevel={item.nextLevel}
                   isHighlighted={index === 0}
@@ -285,7 +289,7 @@ export function RankingPanel({
                       : 0
                   }
                   barClass={getLossBarClass(item.lossRatePercent)}
-                  actionLabel="1Lv下げる"
+                  actionLabel={t.cutAction}
                   actionHoverClass="hover:border-amber-400/60 hover:text-amber-200"
                   onAction={() =>
                     onChangeSkillLevel(item.skillId, item.nextLevel)
@@ -299,36 +303,34 @@ export function RankingPanel({
         <div>
           <div className="mb-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-              <p className="text-xs text-slate-400">
-                上のスキルほど、1Lv足した際の火力上昇が大きい（未発動スキルも設定発動率で試算）
-              </p>
+              <p className="text-xs text-slate-400">{t.addLead}</p>
               <span className="shrink-0 text-[11px] text-slate-400">
-                1Lvアップ時の伸び
+                {t.addRightLabel}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                大（+2.5%以上）
+                {t.addLegendLarge}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-cyan-400" />
-                中（+1.2%以上）
+                {t.addLegendMid}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-slate-400" />
-                小（+0.2%超）
+                {t.addLegendSmall}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-slate-600" />
-                ほぼなし（+0.2%以下）
+                {t.addLegendNone}
               </span>
             </div>
           </div>
 
           {additionItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/50 px-4 py-8 text-center text-xs text-slate-400">
-              すべてのスキルが最大レベルに達しています。
+              {t.addEmpty}
             </div>
           ) : (
             <ol className="space-y-2">
@@ -336,7 +338,11 @@ export function RankingPanel({
                 <RankingItemRow
                   key={item.skillId}
                   rank={index + 1}
-                  skillName={item.skillName}
+                  skillName={localizeSkillName(
+                    item.skillId,
+                    item.skillName,
+                    locale,
+                  )}
                   currentLevel={item.currentLevel}
                   nextLevel={item.nextLevel}
                   isHighlighted={index === 0 && item.gainRatePercent > 0}
@@ -353,7 +359,7 @@ export function RankingPanel({
                       : 0
                   }
                   barClass={getGainBarClass(item.gainRatePercent)}
-                  actionLabel="1Lv上げる"
+                  actionLabel={t.addAction}
                   actionHoverClass="hover:border-emerald-400/60 hover:text-emerald-200"
                   onAction={() =>
                     onChangeSkillLevel(item.skillId, item.nextLevel)

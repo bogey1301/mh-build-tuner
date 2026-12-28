@@ -5,12 +5,14 @@ import { SummaryCard } from './components/SummaryCard'
 import { WeaponForm } from './components/WeaponForm'
 import { resolveWeaponType } from './core/calculator'
 import { useBuildTuner } from './hooks/useBuildTuner'
+import { useI18n } from './i18n'
 
 /**
  * アプリ全体のルートコンポーネント（1画面完結のビルド調整レイアウト）。
  * 状態管理と計算は useBuildTuner に委譲し、各コンポーネントへ Props として渡す。
  */
 function App() {
+  const { t } = useI18n()
   const {
     dataset,
     build,
@@ -85,36 +87,26 @@ function App() {
       <footer className="mt-6 border-t border-slate-800/80 bg-slate-950/80">
         <div className="mx-auto max-w-7xl px-4 py-4 text-[11px] leading-relaxed text-slate-400 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold text-slate-300">計算の前提・免責</p>
-            <p className="text-slate-500">
-              入力内容はブラウザの localStorage に自動保存されます
-            </p>
+            <p className="font-semibold text-slate-300">{t.footerHeading}</p>
+            <p className="text-slate-500">{t.footerStorageNote}</p>
           </div>
           <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-slate-400">
-            <li>
-              条件付きスキル同士は独立に発動するとみなし、ON/OFF の全組み合わせを確率加重平均しています（会心率 100% 超過ロスは物理・属性双方へ反映）。
-            </li>
-            <li>
-              弱点特効は既定で有効部位（肉質 45 以上）の会心率のみを反映し、傷口ボーナス（+3〜+20%）と一時バフ（護符・鬼人薬G・種・粉塵等）は「上級者向け詳細設定」から任意で加算できます。
-            </li>
-            <li>
-              連撃は 5 回継続ヒット時の数値を使用し、属性値の上限（キャップ）は未考慮です。
-            </li>
-            <li>
-              遠距離武器（ライトボウガン・ヘビィボウガン・弓）では斬れ味補正を 1.00 固定とし、散弾・接撃ビンは遠すぎ（白照準）、その他は近すぎ（白照準）の物理減衰のみ適用します（射程外 OUT OF RANGE・弾／ビン固有倍率は対象外）。
-            </li>
+            <li>{t.footerBullet1}</li>
+            <li>{t.footerBullet2}</li>
+            <li>{t.footerBullet3}</li>
+            <li>{t.footerBullet4}</li>
           </ul>
           <p className="mt-2.5 border-t border-slate-800/70 pt-2 text-[10px] text-slate-500">
-            非公式ファンメイドツールです。「モンスターハンター」「モンハン」は株式会社カプコンの登録商標です。公式非公開の計算式・補正値・武器種グループ分け・一時バフ加算値・距離補正の扱い等は、一般的な公開・検証情報をもとに独自整理した目安・近似仕様であり、アップデート等で実仕様と異なる場合があります（確認中: Steam 版 Ver. 1.043.00.00 時点）。
+            {t.footerDisclaimer}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
             <p className="inline-flex items-center gap-1.5">
-              <span>制作・管理：bogey1301</span>
+              <span>{t.footerAuthorPrefix}</span>
               <a
                 href="https://x.com/bogey1301"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="bogey1301 の X プロフィールを開く"
+                aria-label={t.footerXLinkAria}
                 title="X (@bogey1301)"
                 className="inline-flex items-center rounded p-0.5 text-slate-400 transition hover:text-amber-300"
               >

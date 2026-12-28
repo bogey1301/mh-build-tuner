@@ -10,6 +10,12 @@ import type {
 import { NumberInput } from './NumberInput'
 import { RangedDistanceSection } from './RangedDistanceSection'
 import { TargetConditionsSection } from './TargetConditionsSection'
+import {
+  localizePreset,
+  localizeSharpnessLabel,
+  localizeWeaponTypeLabel,
+  useI18n,
+} from '../i18n'
 
 interface WeaponFormProps {
   readonly dataset: GameDataset
@@ -58,6 +64,7 @@ export function WeaponForm({
   onUpdateTarget,
   onApplyPreset,
 }: WeaponFormProps) {
+  const { locale, t } = useI18n()
   const [lastElement, setLastElement] = useState(() =>
     weapon.baseElement > 0 ? weapon.baseElement : 300,
   )
@@ -71,22 +78,23 @@ export function WeaponForm({
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <h2 className="mb-3.5 text-sm font-semibold text-slate-100">
-        武器ステータス
+        {t.weaponStatusTitle}
       </h2>
 
       {/* サンプルテンプレート読込（武器種ごと一括切替） */}
       {presets.length > 0 && (
         <div className="mb-3.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/50 px-3 py-2">
           <span className="mr-1 text-[11px] font-medium text-slate-400">
-            テンプレート
+            {t.templatesLabel}
           </span>
           {presets.map((preset) => {
+            const localized = localizePreset(preset, locale)
             const isActive = preset.id === activePresetId
             return (
               <button
                 key={preset.id}
                 type="button"
-                title={preset.description}
+                title={localized.description}
                 onClick={() => onApplyPreset(preset)}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                   isActive
@@ -94,7 +102,7 @@ export function WeaponForm({
                     : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
                 }`}
               >
-                {preset.name}
+                {localized.name}
               </button>
             )
           })}
@@ -107,7 +115,7 @@ export function WeaponForm({
           htmlFor="weapon-type"
           className="text-xs font-medium text-slate-300"
         >
-          武器種
+          {t.weaponTypeLabel}
         </label>
         <select
           id="weapon-type"
@@ -117,7 +125,7 @@ export function WeaponForm({
         >
           {dataset.weaponTypes.map((weaponType) => (
             <option key={weaponType.id} value={weaponType.id}>
-              {weaponType.label}
+              {localizeWeaponTypeLabel(weaponType, locale, weaponType.label)}
             </option>
           ))}
         </select>
@@ -130,7 +138,7 @@ export function WeaponForm({
               htmlFor="base-attack"
               className="block text-xs font-medium text-slate-300"
             >
-              {useDisplayedAttack ? '表示攻撃力' : '基礎攻撃力'}
+              {useDisplayedAttack ? t.displayedAttackLabel : t.baseAttackLabel}
             </label>
             {attackBloat > 1 && (
               <button
@@ -143,7 +151,9 @@ export function WeaponForm({
                     : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-500 hover:text-slate-200'
                 }`}
               >
-                {useDisplayedAttack ? '表示値で入力中' : '表示値から換算'}
+                {useDisplayedAttack
+                  ? t.usingDisplayedAttack
+                  : t.convertFromDisplayed}
               </button>
             )}
           </div>
@@ -163,7 +173,8 @@ export function WeaponForm({
                 className="w-full rounded-lg border border-amber-500/50 bg-slate-950 px-3 py-2 text-sm font-semibold tabular-nums text-amber-200 focus:border-amber-400 focus:outline-none"
               />
               <p className="mt-1 text-[10px] tabular-nums text-slate-400">
-                → 基礎攻撃力 {weapon.baseAttack}（÷{attackBloat.toFixed(1)}）
+                → {t.baseAttackLabel} {weapon.baseAttack}（÷
+                {attackBloat.toFixed(1)}）
               </p>
             </>
           ) : (
@@ -179,9 +190,7 @@ export function WeaponForm({
                 }
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold tabular-nums text-slate-100 focus:border-amber-400 focus:outline-none"
               />
-              <p className="mt-1 text-[10px] text-slate-500">
-                係数なし表示の値
-              </p>
+              <p className="mt-1 text-[10px] text-slate-500">{t.noBloatNote}</p>
             </>
           )}
         </div>
@@ -191,7 +200,7 @@ export function WeaponForm({
             htmlFor="base-affinity"
             className="mb-1.5 flex min-h-[22px] items-center text-xs font-medium text-slate-300"
           >
-            武器会心率（%）
+            {t.baseAffinityLabel}
           </label>
           <NumberInput
             id="base-affinity"
@@ -212,11 +221,11 @@ export function WeaponForm({
               isElementless ? 'text-slate-300' : 'text-violet-300'
             }`}
           >
-            属性タイプ
+            {t.elementTypeLabel}
           </span>
           <div
             role="group"
-            aria-label="属性タイプ切替"
+            aria-label={t.elementTypeLabel}
             className="grid grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1"
           >
             <button
@@ -234,7 +243,7 @@ export function WeaponForm({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              無属性武器
+              {t.elementlessButton}
             </button>
             <button
               type="button"
@@ -252,7 +261,7 @@ export function WeaponForm({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              属性武器
+              {t.elementalButton}
             </button>
           </div>
 
@@ -262,7 +271,7 @@ export function WeaponForm({
                 htmlFor="base-element"
                 className="mb-1 block text-[11px] font-medium text-violet-300"
               >
-                属性値（表示値）
+                {t.elementValueLabel}
               </label>
               <NumberInput
                 id="base-element"
@@ -283,10 +292,10 @@ export function WeaponForm({
           ) : (
             <div className="mt-2" aria-hidden="true">
               <span className="mb-1 block text-[11px] font-medium text-slate-500">
-                属性値（表示値）
+                {t.elementValueLabel}
               </span>
               <div className="flex h-[34px] items-center rounded-lg border border-dashed border-slate-800 bg-slate-950/40 px-3 text-xs text-slate-500">
-                無属性のため入力不要
+                {t.elementNotNeeded}
               </div>
             </div>
           )}
@@ -296,7 +305,7 @@ export function WeaponForm({
       {usesSharpness ? (
         <div className="mt-4">
           <span className="mb-1.5 block text-xs font-medium text-slate-300">
-            斬れ味
+            {t.sharpnessLabel}
           </span>
           <div className="flex flex-wrap gap-1.5">
             {dataset.sharpnessLevels.map((sharpness) => {
@@ -305,7 +314,7 @@ export function WeaponForm({
                 <button
                   key={sharpness.id}
                   type="button"
-                  title={`物理 ×${sharpness.rawMultiplier} / 属性 ×${sharpness.elementMultiplier}`}
+                  title={`${t.rawLabel} ×${sharpness.rawMultiplier} / ${t.elementLabel} ×${sharpness.elementMultiplier}`}
                   onClick={() => onUpdateWeapon({ sharpnessId: sharpness.id })}
                   className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                     isSelected
@@ -316,7 +325,7 @@ export function WeaponForm({
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${getSharpnessDotClass(sharpness.id)}`}
                   />
-                  <span>{sharpness.label}</span>
+                  <span>{localizeSharpnessLabel(sharpness, locale)}</span>
                   <span className="tabular-nums text-slate-400">
                     ×{sharpness.rawMultiplier.toFixed(2)}
                   </span>

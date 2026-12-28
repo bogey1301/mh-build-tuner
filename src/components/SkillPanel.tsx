@@ -11,6 +11,13 @@ import type {
   SkillState,
   WeaponTypeDefinition,
 } from '../core/types'
+import {
+  formatText,
+  localizeSkill,
+  localizeWeaponTypeLabel,
+  useI18n,
+} from '../i18n'
+import type { UiText } from '../i18n/translations'
 
 interface SkillPanelProps {
   readonly skills: readonly SkillDefinition[]
@@ -39,6 +46,7 @@ interface SkillRowProps {
 function formatCurrentEffect(
   skill: SkillDefinition,
   level: number,
+  t: UiText,
   weaponType?: WeaponTypeDefinition,
 ): string | null {
   const effect = resolveSkillEffect(skill, level, weaponType)
@@ -47,25 +55,27 @@ function formatCurrentEffect(
   }
   const parts: string[] = []
   if (effect.attackPercent) {
-    parts.push(`攻×${(1 + effect.attackPercent / 100).toFixed(2)}`)
+    parts.push(`${t.effectAtk}×${(1 + effect.attackPercent / 100).toFixed(2)}`)
   }
   if (effect.attackFlat) {
-    parts.push(`攻+${effect.attackFlat}`)
+    parts.push(`${t.effectAtk}+${effect.attackFlat}`)
   }
   if (effect.affinity) {
-    parts.push(`会+${effect.affinity}%`)
+    parts.push(`${t.effectAff}+${effect.affinity}%`)
   }
   if (effect.criticalMultiplierBonus) {
-    parts.push(`物理会心+${effect.criticalMultiplierBonus.toFixed(2)}`)
+    parts.push(`${t.effectRawCrit}+${effect.criticalMultiplierBonus.toFixed(2)}`)
   }
   if (effect.elementPercent) {
-    parts.push(`属×${(1 + effect.elementPercent / 100).toFixed(2)}`)
+    parts.push(
+      `${t.effectElem}×${(1 + effect.elementPercent / 100).toFixed(2)}`,
+    )
   }
   if (effect.elementFlat) {
-    parts.push(`属+${effect.elementFlat}`)
+    parts.push(`${t.effectElem}+${effect.elementFlat}`)
   }
   if (effect.criticalElementBonus) {
-    parts.push(`属会心+${effect.criticalElementBonus.toFixed(2)}`)
+    parts.push(`${t.effectElemCrit}+${effect.criticalElementBonus.toFixed(2)}`)
   }
   return parts.join(' / ')
 }
@@ -75,6 +85,7 @@ function formatCurrentEffect(
  */
 function formatMaxEffectSummary(
   skill: SkillDefinition,
+  t: UiText,
   weaponType?: WeaponTypeDefinition,
 ): string {
   const effect = resolveSkillEffect(skill, skill.maxLevel, weaponType)
@@ -89,10 +100,10 @@ function formatMaxEffectSummary(
     parts.push(`×${(1 + effect.elementPercent / 100).toFixed(2)}`)
   }
   if (effect.attackFlat !== undefined) {
-    parts.push(`攻+${effect.attackFlat}`)
+    parts.push(`${t.effectAtk}+${effect.attackFlat}`)
   }
   if (effect.elementFlat !== undefined) {
-    parts.push(`属+${effect.elementFlat}`)
+    parts.push(`${t.effectElem}+${effect.elementFlat}`)
   }
   return parts.join('・')
 }
@@ -108,13 +119,20 @@ function SkillRow({
   onChangeLevel,
   onChangeUptime,
 }: SkillRowProps) {
+  const { locale, t } = useI18n()
+  const localizedSkill = localizeSkill(skill, locale)
+  const weaponLabel = localizeWeaponTypeLabel(
+    weaponType,
+    locale,
+    t.currentWeaponFallback,
+  )
   const isActive = state.level > 0
   const isWeaponAvailable = isSkillAvailableForWeaponType(skill, weaponType)
   const isElementUnavailable =
     isElementless && isElementOnlySkill(skill, weaponType)
   const isAvailable = isWeaponAvailable && !isElementUnavailable
   const uptimePercent = Math.round(state.uptime * 100)
-  const effectText = formatCurrentEffect(skill, state.level, weaponType)
+  const effectText = formatCurrentEffect(skill, state.level, t, weaponType)
 
   return (
     <div
@@ -134,16 +152,16 @@ function SkillRow({
                 isActive && isAvailable ? 'text-slate-100' : 'text-slate-300'
               }`}
             >
-              {skill.name}
+              {localizedSkill.name}
             </span>
             {!isWeaponAvailable && (
               <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
-                {weaponType?.label ?? '現武器種'}非対応
+                {formatText(t.unavailableForWeapon, { weapon: weaponLabel })}
               </span>
             )}
             {isElementUnavailable && (
               <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
-                無属性非対応
+                {t.unavailableForElementless}
               </span>
             )}
             {effectText && (
@@ -153,15 +171,18 @@ function SkillRow({
             )}
           </div>
           <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
-            {skill.description}
+            {localizedSkill.description}
           </p>
           {skill.effectsByGroup && weaponType && (
             <p className="mt-1 inline-flex flex-wrap items-center gap-1 rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-300">
               <span>
-                {weaponType.label}の最大Lv{skill.maxLevel}補正:
+                {formatText(t.maxLvGroupBonus, {
+                  weapon: weaponLabel,
+                  lv: skill.maxLevel,
+                })}
               </span>
               <span className="font-semibold text-amber-300">
-                {formatMaxEffectSummary(skill, weaponType)}
+                {formatMaxEffectSummary(skill, t, weaponType)}
               </span>
             </p>
           )}
@@ -172,7 +193,9 @@ function SkillRow({
           <button
             type="button"
             disabled={state.level <= 0}
-            aria-label={`${skill.name}のレベルを1下げる`}
+            aria-label={formatText(t.decreaseLevelAria, {
+              skill: localizedSkill.name,
+            })}
             onClick={() => onChangeLevel(skill.id, state.level - 1)}
             className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-35"
           >
@@ -188,7 +211,9 @@ function SkillRow({
           <button
             type="button"
             disabled={state.level >= skill.maxLevel}
-            aria-label={`${skill.name}のレベルを1上げる`}
+            aria-label={formatText(t.increaseLevelAria, {
+              skill: localizedSkill.name,
+            })}
             onClick={() => onChangeLevel(skill.id, state.level + 1)}
             className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-35"
           >
@@ -205,7 +230,7 @@ function SkillRow({
               htmlFor={`uptime-${skill.id}`}
               className="w-12 shrink-0 text-[11px] text-slate-400"
             >
-              発動率
+              {t.uptimeLabel}
             </label>
             <input
               id={`uptime-${skill.id}`}
@@ -227,9 +252,9 @@ function SkillRow({
               {uptimePercent}%
             </span>
           </div>
-          {skill.uptimeHint && (
+          {localizedSkill.uptimeHint && (
             <p className="text-[10px] leading-snug text-slate-500 sm:pl-15">
-              {skill.uptimeHint}
+              {localizedSkill.uptimeHint}
             </p>
           )}
         </div>
@@ -252,6 +277,7 @@ export function SkillPanel({
   canUndoReset,
   onUndoResetSkills,
 }: SkillPanelProps) {
+  const { t } = useI18n()
   const [showActiveOnly, setShowActiveOnly] = useState(false)
   const [hideUnavailable, setHideUnavailable] = useState(false)
 
@@ -282,10 +308,10 @@ export function SkillPanel({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-100">
-            スキル＆発動率
+            {t.skillPanelTitle}
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            Lv0 のスキルは計算対象外。発動率を動かすと即座にランキングへ反映されます
+            {t.skillPanelSubtitle}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -295,7 +321,7 @@ export function SkillPanel({
               onClick={onUndoResetSkills}
               className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/25"
             >
-              元に戻す
+              {t.undo}
             </button>
           )}
           <button
@@ -303,7 +329,7 @@ export function SkillPanel({
             onClick={onResetSkills}
             className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
           >
-            スキル全リセット
+            {t.resetAllSkills}
           </button>
         </div>
       </div>
@@ -320,7 +346,7 @@ export function SkillPanel({
               : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
           }`}
         >
-          <span>発動中のみ</span>
+          <span>{t.filterActiveOnly}</span>
           <span className="rounded bg-slate-900/80 px-1 text-[10px] tabular-nums text-slate-300">
             {activeCount}
           </span>
@@ -336,7 +362,7 @@ export function SkillPanel({
               : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
           }`}
         >
-          <span>非対応を隠す</span>
+          <span>{t.filterHideUnavailable}</span>
           <span className="rounded bg-slate-900/80 px-1 text-[10px] tabular-nums text-slate-300">
             {unavailableCount}
           </span>
@@ -345,7 +371,7 @@ export function SkillPanel({
 
       {visibleSkills.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/50 px-4 py-8 text-center text-xs text-slate-400">
-          条件に一致するスキルがありません。上の絞り込みを解除してください。
+          {t.noMatchingSkills}
         </div>
       ) : (
         <>
@@ -354,7 +380,7 @@ export function SkillPanel({
             <div>
               <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                常時発動スキル（発動率 100% 固定）
+                {t.alwaysSkillsHeading}
               </h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 {alwaysSkills.map((skill) => (
@@ -377,7 +403,7 @@ export function SkillPanel({
             <div className={alwaysSkills.length > 0 ? 'mt-5' : ''}>
               <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                条件付きスキル（0〜100% 発動率スライダー）
+                {t.conditionalSkillsHeading}
               </h3>
               <div className="grid gap-2">
                 {conditionalSkills.map((skill) => (
