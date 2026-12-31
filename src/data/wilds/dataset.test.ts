@@ -138,12 +138,25 @@ describe('WILDS_DATASET マスタデータ整合性', () => {
     }
 
     // 条件付きスキルには目安の根拠コメントが定義されている
+    const skillIds = new Set(WILDS_DATASET.skills.map((s) => s.id))
     for (const skill of WILDS_DATASET.skills) {
       if (skill.isConditional) {
         expect(
           skill.uptimeHint?.trim().length ?? 0,
           `${skill.id} の uptimeHint が未設定です`,
         ).toBeGreaterThan(0)
+      }
+      if (skill.requiredSkillId) {
+        expect(
+          skillIds.has(skill.requiredSkillId),
+          `${skill.id} の requiredSkillId "${skill.requiredSkillId}" が存在しません`,
+        ).toBe(true)
+      }
+      if (skill.levelLabels) {
+        expect(
+          skill.levelLabels,
+          `${skill.id} の levelLabels 長が maxLevel と一致しません`,
+        ).toHaveLength(skill.maxLevel)
       }
     }
   })

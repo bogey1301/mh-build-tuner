@@ -1,11 +1,14 @@
+import { useState } from 'react'
+import { ChangelogModal } from './components/ChangelogModal'
 import { Header } from './components/Header'
 import { RankingPanel } from './components/RankingPanel'
 import { SkillPanel } from './components/SkillPanel'
 import { SummaryCard } from './components/SummaryCard'
 import { WeaponForm } from './components/WeaponForm'
 import { resolveWeaponType } from './core/calculator'
+import { APP_UPDATED_AT, APP_VERSION, CHANGELOG } from './data/changelog'
 import { useBuildTuner } from './hooks/useBuildTuner'
-import { useI18n } from './i18n'
+import { formatText, useI18n } from './i18n'
 
 /**
  * アプリ全体のルートコンポーネント（1画面完結のビルド調整レイアウト）。
@@ -13,6 +16,7 @@ import { useI18n } from './i18n'
  */
 function App() {
   const { t } = useI18n()
+  const [isChangelogOpen, setIsChangelogOpen] = useState(false)
   const {
     dataset,
     build,
@@ -119,9 +123,32 @@ function App() {
                 </svg>
               </a>
             </p>
+            <button
+              type="button"
+              onClick={() => setIsChangelogOpen(true)}
+              aria-label={formatText(t.changelogLinkAria, {
+                version: APP_VERSION,
+              })}
+              title={formatText(t.changelogUpdatedNote, {
+                date: APP_UPDATED_AT,
+              })}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900/80 px-2 py-0.5 text-[10px] tabular-nums text-slate-400 transition hover:border-amber-500/50 hover:text-amber-200"
+            >
+              <span className="font-semibold text-slate-300">
+                v{APP_VERSION}
+              </span>
+              <span className="text-slate-600">·</span>
+              <span>{t.changelogLink}</span>
+            </button>
           </div>
         </div>
       </footer>
+
+      <ChangelogModal
+        isOpen={isChangelogOpen}
+        entries={CHANGELOG}
+        onClose={() => setIsChangelogOpen(false)}
+      />
     </div>
   )
 }

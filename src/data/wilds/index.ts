@@ -8,7 +8,7 @@ import { WILDS_WEAPON_TYPES } from './weaponTypes'
 
 /**
  * モンスターハンターワイルズ用のデータセット定義。
- * 確認中バージョン: Steam 版 Ver. 1.043.00.00 時点（2026-12-26 確認）
+ * 参考バージョン: Steam 版 Ver. 1.043.00.00 時点（2026-12-26 参照）
  */
 export const WILDS_DATASET: GameDataset = {
   id: 'wilds',

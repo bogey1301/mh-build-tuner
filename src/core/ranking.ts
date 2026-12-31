@@ -61,6 +61,7 @@ export function calculateSubtractionRanking(
     items.push({
       skillId: skillDef.id,
       skillName: skillDef.name,
+      category: skillDef.category,
       currentLevel,
       nextLevel,
       nextExpectedValue: nextResult.expectedValue,
@@ -99,8 +100,15 @@ export function calculateAdditionRanking(
   const items: AdditionRankItem[] = []
 
   for (const skillDef of dataset.skills) {
-    // 武器種非対応スキル（例: ガード不可武器での攻めの守勢）や無属性時の属性専用スキルは除外する
-    if (!isSkillEffectiveForBuild(skillDef, weaponType, isElementless)) {
+    // 武器種非対応スキル・無属性時の属性専用スキル・前提スキル未発動は除外する
+    if (
+      !isSkillEffectiveForBuild(
+        skillDef,
+        weaponType,
+        isElementless,
+        build.skills,
+      )
+    ) {
       continue
     }
 
@@ -137,6 +145,7 @@ export function calculateAdditionRanking(
     items.push({
       skillId: skillDef.id,
       skillName: skillDef.name,
+      category: skillDef.category,
       currentLevel,
       nextLevel,
       nextExpectedValue: nextResult.expectedValue,

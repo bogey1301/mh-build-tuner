@@ -29,12 +29,20 @@ export interface SkillEffect {
 }
 
 /**
+ * スキルの分類。
+ * 未指定時は通常スキル（'standard'）として扱う。
+ */
+export type SkillCategory = 'standard' | 'series' | 'group'
+
+/**
  * スキル1つ分のマスタ定義（src/data/<game>/skills.ts で定義）。
  * Java のマスタデータ用 Entity / DTO に相当する。
  */
 export interface SkillDefinition {
   /** 作品内で一意なスキルID（例: 'agitator'） */
   readonly id: string
+  /** スキル種別（未指定時は 'standard'） */
+  readonly category?: SkillCategory
   /** 画面表示名（例: '挑戦者'） */
   readonly name: string
   /** 効果の簡易説明 */
@@ -64,6 +72,16 @@ export interface SkillDefinition {
    * 未指定の場合は全武器種で利用可能として扱う。
    */
   readonly requiredWeaponGroupId?: string
+  /**
+   * このスキルを発動させる前提となるスキルID（任意）。
+   * 例: 連撃強化は 'burst' が Lv1 以上でのみ有効。
+   */
+  readonly requiredSkillId?: string
+  /**
+   * レベルごとのラベル上書き（任意）。
+   * 例: シリーズスキル（2部位 / 4部位）やグループスキル（3部位）の補足表示に利用。
+   */
+  readonly levelLabels?: readonly string[]
 }
 
 /**
@@ -265,6 +283,7 @@ export interface ExpectedValueResult {
 export interface SubtractionRankItem {
   readonly skillId: string
   readonly skillName: string
+  readonly category?: SkillCategory
   readonly currentLevel: number
   readonly nextLevel: number
   /** 1Lv 下げた場合の新しい総合期待ダメージ */
@@ -282,6 +301,7 @@ export interface SubtractionRankItem {
 export interface AdditionRankItem {
   readonly skillId: string
   readonly skillName: string
+  readonly category?: SkillCategory
   readonly currentLevel: number
   readonly nextLevel: number
   /** 1Lv 上げた場合の新しい総合期待ダメージ */

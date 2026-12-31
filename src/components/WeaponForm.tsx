@@ -81,7 +81,7 @@ export function WeaponForm({
         {t.weaponStatusTitle}
       </h2>
 
-      {/* サンプルテンプレート読込（武器種ごと一括切替） */}
+      {/* 構成サンプル読込（武器種ごと一括切替） */}
       {presets.length > 0 && (
         <div className="mb-3.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/50 px-3 py-2">
           <span className="mr-1 text-[11px] font-medium text-slate-400">

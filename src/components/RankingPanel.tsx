@@ -1,8 +1,15 @@
 import { useState } from 'react'
-import type { AdditionRankItem, SubtractionRankItem } from '../core/types'
-import { localizeSkillName, useI18n } from '../i18n'
+import type {
+  AdditionRankItem,
+  SkillCategory,
+  SubtractionRankItem,
+} from '../core/types'
+import { formatText, localizeSkillName, useI18n } from '../i18n'
 
 type RankingTab = 'subtraction' | 'addition'
+
+/** ランキングの初期表示件数（残りは「すべて表示」で展開） */
+const DEFAULT_VISIBLE_COUNT = 8
 
 interface RankingPanelProps {
   readonly subtractionItems: readonly SubtractionRankItem[]
@@ -13,6 +20,7 @@ interface RankingPanelProps {
 interface RankingItemRowProps {
   readonly rank: number
   readonly skillName: string
+  readonly category?: SkillCategory
   readonly currentLevel: number
   readonly nextLevel: number
   readonly isHighlighted: boolean
@@ -93,6 +101,7 @@ function getGainBarClass(gainRatePercent: number): string {
 function RankingItemRow({
   rank,
   skillName,
+  category,
   currentLevel,
   nextLevel,
   isHighlighted,
@@ -106,9 +115,10 @@ function RankingItemRow({
   actionHoverClass,
   onAction,
 }: RankingItemRowProps) {
+  const { t } = useI18n()
   return (
     <li
-      className={`rounded-xl border p-3 transition ${
+      className={`rounded-xl border px-3 py-2 transition ${
         isHighlighted
           ? 'border-emerald-500/40 bg-emerald-950/20'
           : 'border-slate-800 bg-slate-950/60'
@@ -130,6 +140,16 @@ function RankingItemRow({
               <span className="truncate text-sm font-semibold text-slate-100">
                 {skillName}
               </span>
+              {category === 'series' && (
+                <span className="shrink-0 rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-violet-300">
+                  {t.categorySeriesBadge}
+                </span>
+              )}
+              {category === 'group' && (
+                <span className="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                  {t.categoryGroupBadge}
+                </span>
+              )}
               <span className="text-[11px] tabular-nums text-slate-400">
                 Lv{currentLevel} → {nextLevel}
               </span>
@@ -158,7 +178,7 @@ function RankingItemRow({
         </div>
       </div>
 
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800/80">
+      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-800/80">
         <div
           className={`h-full rounded-full transition-all duration-150 ${barClass}`}
           style={{ width: `${barWidth}%` }}
@@ -179,6 +199,12 @@ export function RankingPanel({
 }: RankingPanelProps) {
   const { locale, t } = useI18n()
   const [activeTab, setActiveTab] = useState<RankingTab>('subtraction')
+  const [showAllByTab, setShowAllByTab] = useState<
+    Readonly<Record<RankingTab, boolean>>
+  >({
+    subtraction: false,
+    addition: false,
+  })
 
   const maxLossRate = subtractionItems.reduce(
     (max, item) => Math.max(max, item.lossRatePercent),
@@ -188,6 +214,25 @@ export function RankingPanel({
     (max, item) => Math.max(max, item.gainRatePercent),
     0,
   )
+
+  const toggleShowAll = (tab: RankingTab) => {
+    setShowAllByTab((prev) => ({
+      ...prev,
+      [tab]: !prev[tab],
+    }))
+  }
+
+  const visibleSubtractionItems = showAllByTab.subtraction
+    ? subtractionItems
+    : subtractionItems.slice(0, DEFAULT_VISIBLE_COUNT)
+  const hiddenSubtractionCount =
+    subtractionItems.length - visibleSubtractionItems.length
+
+  const visibleAdditionItems = showAllByTab.addition
+    ? additionItems
+    : additionItems.slice(0, DEFAULT_VISIBLE_COUNT)
+  const hiddenAdditionCount =
+    additionItems.length - visibleAdditionItems.length
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
@@ -266,37 +311,55 @@ export function RankingPanel({
               {t.cutEmpty}
             </div>
           ) : (
-            <ol className="space-y-2">
-              {subtractionItems.map((item, index) => (
-                <RankingItemRow
-                  key={item.skillId}
-                  rank={index + 1}
-                  skillName={localizeSkillName(
-                    item.skillId,
-                    item.skillName,
-                    locale,
-                  )}
-                  currentLevel={item.currentLevel}
-                  nextLevel={item.nextLevel}
-                  isHighlighted={index === 0}
-                  badgeText={`-${item.lossRatePercent.toFixed(2)}%`}
-                  badgeClass={getLossBadgeClass(item.lossRatePercent)}
-                  deltaText={item.damageDelta.toFixed(1)}
-                  nextExpectedValue={item.nextExpectedValue}
-                  barWidth={
-                    maxLossRate > 0
-                      ? Math.max(2, (item.lossRatePercent / maxLossRate) * 100)
-                      : 0
-                  }
-                  barClass={getLossBarClass(item.lossRatePercent)}
-                  actionLabel={t.cutAction}
-                  actionHoverClass="hover:border-amber-400/60 hover:text-amber-200"
-                  onAction={() =>
-                    onChangeSkillLevel(item.skillId, item.nextLevel)
-                  }
-                />
-              ))}
-            </ol>
+            <>
+              <ol className="space-y-1.5">
+                {visibleSubtractionItems.map((item, index) => (
+                  <RankingItemRow
+                    key={item.skillId}
+                    rank={index + 1}
+                    skillName={localizeSkillName(
+                      item.skillId,
+                      item.skillName,
+                      locale,
+                    )}
+                    category={item.category}
+                    currentLevel={item.currentLevel}
+                    nextLevel={item.nextLevel}
+                    isHighlighted={index === 0}
+                    badgeText={`-${item.lossRatePercent.toFixed(2)}%`}
+                    badgeClass={getLossBadgeClass(item.lossRatePercent)}
+                    deltaText={item.damageDelta.toFixed(1)}
+                    nextExpectedValue={item.nextExpectedValue}
+                    barWidth={
+                      maxLossRate > 0
+                        ? Math.max(2, (item.lossRatePercent / maxLossRate) * 100)
+                        : 0
+                    }
+                    barClass={getLossBarClass(item.lossRatePercent)}
+                    actionLabel={t.cutAction}
+                    actionHoverClass="hover:border-amber-400/60 hover:text-amber-200"
+                    onAction={() =>
+                      onChangeSkillLevel(item.skillId, item.nextLevel)
+                    }
+                  />
+                ))}
+              </ol>
+              {subtractionItems.length > DEFAULT_VISIBLE_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => toggleShowAll('subtraction')}
+                  className="mt-2.5 w-full rounded-lg border border-slate-800 bg-slate-950/70 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-slate-800/70 hover:text-slate-100"
+                >
+                  {showAllByTab.subtraction
+                    ? formatText(t.rankingShowTop, {
+                        count: DEFAULT_VISIBLE_COUNT,
+                      })
+                    : formatText(t.rankingShowAll, {
+                        count: hiddenSubtractionCount,
+                      })}
+                </button>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -333,40 +396,58 @@ export function RankingPanel({
               {t.addEmpty}
             </div>
           ) : (
-            <ol className="space-y-2">
-              {additionItems.map((item, index) => (
-                <RankingItemRow
-                  key={item.skillId}
-                  rank={index + 1}
-                  skillName={localizeSkillName(
-                    item.skillId,
-                    item.skillName,
-                    locale,
-                  )}
-                  currentLevel={item.currentLevel}
-                  nextLevel={item.nextLevel}
-                  isHighlighted={index === 0 && item.gainRatePercent > 0}
-                  badgeText={`+${item.gainRatePercent.toFixed(2)}%`}
-                  badgeClass={getGainBadgeClass(item.gainRatePercent)}
-                  deltaText={`+${item.damageDelta.toFixed(1)}`}
-                  nextExpectedValue={item.nextExpectedValue}
-                  barWidth={
-                    maxGainRate > 0
-                      ? Math.max(
-                          item.gainRatePercent > 0 ? 2 : 0,
-                          (item.gainRatePercent / maxGainRate) * 100,
-                        )
-                      : 0
-                  }
-                  barClass={getGainBarClass(item.gainRatePercent)}
-                  actionLabel={t.addAction}
-                  actionHoverClass="hover:border-emerald-400/60 hover:text-emerald-200"
-                  onAction={() =>
-                    onChangeSkillLevel(item.skillId, item.nextLevel)
-                  }
-                />
-              ))}
-            </ol>
+            <>
+              <ol className="space-y-1.5">
+                {visibleAdditionItems.map((item, index) => (
+                  <RankingItemRow
+                    key={item.skillId}
+                    rank={index + 1}
+                    skillName={localizeSkillName(
+                      item.skillId,
+                      item.skillName,
+                      locale,
+                    )}
+                    category={item.category}
+                    currentLevel={item.currentLevel}
+                    nextLevel={item.nextLevel}
+                    isHighlighted={index === 0 && item.gainRatePercent > 0}
+                    badgeText={`+${item.gainRatePercent.toFixed(2)}%`}
+                    badgeClass={getGainBadgeClass(item.gainRatePercent)}
+                    deltaText={`+${item.damageDelta.toFixed(1)}`}
+                    nextExpectedValue={item.nextExpectedValue}
+                    barWidth={
+                      maxGainRate > 0
+                        ? Math.max(
+                            item.gainRatePercent > 0 ? 2 : 0,
+                            (item.gainRatePercent / maxGainRate) * 100,
+                          )
+                        : 0
+                    }
+                    barClass={getGainBarClass(item.gainRatePercent)}
+                    actionLabel={t.addAction}
+                    actionHoverClass="hover:border-emerald-400/60 hover:text-emerald-200"
+                    onAction={() =>
+                      onChangeSkillLevel(item.skillId, item.nextLevel)
+                    }
+                  />
+                ))}
+              </ol>
+              {additionItems.length > DEFAULT_VISIBLE_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => toggleShowAll('addition')}
+                  className="mt-2.5 w-full rounded-lg border border-slate-800 bg-slate-950/70 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-slate-800/70 hover:text-slate-100"
+                >
+                  {showAllByTab.addition
+                    ? formatText(t.rankingShowTop, {
+                        count: DEFAULT_VISIBLE_COUNT,
+                      })
+                    : formatText(t.rankingShowAll, {
+                        count: hiddenAdditionCount,
+                      })}
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

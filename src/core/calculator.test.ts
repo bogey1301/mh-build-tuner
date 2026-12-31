@@ -441,4 +441,245 @@ describe('calculateExpectedValue', () => {
     expect(result.sharpnessMultiplier).toBeCloseTo(1.32, 6)
     expect(result.expectedValue).toBeCloseTo(264, 6)
   })
+
+  it('シリーズスキル・グループスキルが正しく反映され、連撃強化は連撃Lv1以上で有効になる', () => {
+    // 連撃Lv0では連撃強化Lv2は無効
+    const withoutBurst = createBuild({
+      weapon: {
+        weaponTypeId: 'long_sword',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 0,
+        sharpnessId: 'yellow',
+      },
+      skills: {
+        burst_boost: { level: 2, uptime: 1 },
+      },
+    })
+    expect(calculateExpectedValue(WILDS_DATASET, withoutBurst).effectiveAttack).toBeCloseTo(
+      200,
+      6,
+    )
+
+    // 連撃Lv1（攻+8）+ 連撃強化Ⅱ（攻+18）+ 根性【果敢】（攻×1.05）+ 黒蝕一体Ⅱ（攻+15・会心+15%）
+    const combined = createBuild({
+      weapon: {
+        weaponTypeId: 'long_sword',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 300,
+        sharpnessId: 'yellow',
+      },
+      skills: {
+        burst: { level: 1, uptime: 1 },
+        burst_boost: { level: 2, uptime: 1 },
+        lords_soul: { level: 1, uptime: 1 },
+        black_eclipse: { level: 2, uptime: 1 },
+        mutual_hostility: { level: 2, uptime: 1 },
+      },
+    })
+    const r = calculateExpectedValue(WILDS_DATASET, combined)
+    // 攻撃: 200 * 1.05 + 8 + 18 + 15 = 251
+    expect(r.effectiveAttack).toBeCloseTo(251, 6)
+    // 属性: 300 * 1.30 + 40 + 60（連撃Lv1）= 490
+    expect(r.effectiveElement).toBeCloseTo(490, 6)
+    expect(r.effectiveAffinity).toBeCloseTo(15, 6)
+  })
+
+  it('多数の条件付きスキルをすべて確率発動にしても厳密解が高速に算出される', () => {
+    const skills: BuildConfig['skills'] = Object.fromEntries(
+      WILDS_DATASET.skills.map((skill) => [
+        skill.id,
+        {
+          level: skill.maxLevel,
+          uptime: skill.isConditional ? 0.5 : 1,
+        },
+      ]),
+    )
+    const build = createBuild({
+      weapon: {
+        weaponTypeId: 'sword_and_shield',
+        baseAttack: 220,
+        baseAffinity: 10,
+        baseElement: 300,
+        sharpnessId: 'white',
+      },
+      target: {
+        motionValue: 25,
+        rawHitzone: 50,
+        elementHitzone: 25,
+        woundUptime: 0.3,
+      },
+      skills,
+    })
+
+    const result = calculateExpectedValue(WILDS_DATASET, build)
+    expect(Number.isFinite(result.expectedValue)).toBe(true)
+    expect(result.effectiveAffinity).toBeGreaterThan(0)
+    expect(result.effectiveAffinity).toBeLessThanOrEqual(100)
+    expect(result.expectedValue).toBeGreaterThan(0)
+
+    // 会心100%超過を無視しない検証（100%クランプ後の期待値は常時上限以内）
+    const maxedCritBuild = createBuild({
+      weapon: {
+        weaponTypeId: 'sword_and_shield',
+        baseAttack: 220,
+        baseAffinity: 50,
+        baseElement: 300,
+        sharpnessId: 'yellow',
+      },
+      skills: {
+        agitator: { level: 5, uptime: 0.5 }, // 攻+20, 会+15%
+        black_eclipse: { level: 2, uptime: 0.5 }, // 攻+15, 会+15%
+        weakness_exploit: { level: 5, uptime: 0.5 }, // 会+30%
+        maximum_might: { level: 3, uptime: 0.5 }, // 会+30%
+        azure_bolt: { level: 1, uptime: 0.5 }, // 会+15%
+      },
+    })
+    const rMaxed = calculateExpectedValue(WILDS_DATASET, maxedCritBuild)
+
+    // 手計算によるブルートフォース照合（2^5 = 32通り）
+    const opts = [
+      { atk: 20, aff: 15 },
+      { atk: 15, aff: 15 },
+      { atk: 0, aff: 30 },
+      { atk: 0, aff: 30 },
+      { atk: 0, aff: 15 },
+    ]
+    let bfRaw = 0
+    let bfAff = 0
+    for (let mask = 0; mask < 1 << opts.length; mask++) {
+      let atk = 220
+      let aff = 50
+      for (let i = 0; i < opts.length; i++) {
+        if ((mask & (1 << i)) !== 0) {
+          atk += opts[i].atk
+          aff += opts[i].aff
+        }
+      }
+      const clampedAff = Math.min(100, aff)
+      bfAff += clampedAff / 32
+      bfRaw += (atk * (1 + (clampedAff / 100) * 0.25)) / 32
+    }
+    expect(rMaxed.effectiveAffinity).toBeCloseTo(bfAff, 9)
+    expect(rMaxed.rawExpectedDamage).toBeCloseTo(bfRaw, 9)
+  })
+
+  it('攻撃力・属性値の割合補正はそれぞれ独立に乗算され、固定加算は乗算後に足される', () => {
+    // 攻撃: 200 * 1.04 (攻撃Lv5) * 1.05 (根性【果敢】) * 1.15 (攻めの守勢Lv3) + 9 = 200 * 1.2558 + 9 = 260.16
+    // 属性: 300 * 1.20 (属性攻撃強化Lv3) * 1.30 (災禍転福Lv3・大剣) * 1.30 (宣戦呼応Ⅱ) + 60 + 40 = 708.4
+    const build = createBuild({
+      weapon: {
+        weaponTypeId: 'great_sword',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 300,
+        sharpnessId: 'yellow',
+      },
+      skills: {
+        attack_boost: { level: 5, uptime: 1 },
+        lords_soul: { level: 1, uptime: 1 },
+        offensive_guard: { level: 3, uptime: 1 },
+        element_attack: { level: 3, uptime: 1 },
+        coalescence: { level: 3, uptime: 1 },
+        mutual_hostility: { level: 2, uptime: 1 },
+      },
+    })
+    const r = calculateExpectedValue(WILDS_DATASET, build)
+    expect(r.effectiveAttack).toBeCloseTo(200 * 1.04 * 1.05 * 1.15 + 9, 9)
+    expect(r.effectiveElement).toBeCloseTo(300 * 1.2 * 1.3 * 1.3 + 100, 9)
+
+    // 確率発動する複数乗算スキルも独立性の厳密解（期待値の積）とブルートフォースが完全一致する
+    const probBuild = createBuild({
+      weapon: {
+        weaponTypeId: 'lance',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 0,
+        sharpnessId: 'yellow',
+      },
+      skills: {
+        attack_boost: { level: 5, uptime: 1 }, // ×1.04 + 9
+        offensive_guard: { level: 3, uptime: 0.6 }, // ×1.15
+        lords_soul: { level: 1, uptime: 0.8 }, // ×1.05
+        fortifying_pelt: { level: 1, uptime: 0.3 }, // ×1.10
+        agitator: { level: 5, uptime: 0.7 }, // 攻+20, 会+15%（会心依存分岐との組み合わせ）
+      },
+    })
+    const rProb = calculateExpectedValue(WILDS_DATASET, probBuild)
+    const opts = [
+      { p: 0.6, mult: 1.15, flat: 0, aff: 0 },
+      { p: 0.8, mult: 1.05, flat: 0, aff: 0 },
+      { p: 0.3, mult: 1.1, flat: 0, aff: 0 },
+      { p: 0.7, mult: 1.0, flat: 20, aff: 15 },
+    ]
+    let bfAtk = 0
+    let bfRaw = 0
+    for (let mask = 0; mask < 1 << opts.length; mask++) {
+      let prob = 1
+      let mult = 1.04
+      let flat = 9
+      let aff = 0
+      for (let i = 0; i < opts.length; i++) {
+        const on = (mask & (1 << i)) !== 0
+        prob *= on ? opts[i].p : 1 - opts[i].p
+        if (on) {
+          mult *= opts[i].mult
+          flat += opts[i].flat
+          aff += opts[i].aff
+        }
+      }
+      const atk = 200 * mult + flat
+      bfAtk += prob * atk
+      bfRaw += prob * atk * (1 + (Math.min(100, aff) / 100) * 0.25)
+    }
+    expect(rProb.effectiveAttack).toBeCloseTo(bfAtk, 9)
+    expect(rProb.rawExpectedDamage).toBeCloseTo(bfRaw, 9)
+  })
+
+  it('無我の境地は黒蝕一体Lv1+で、千刃の身躱しは巧撃Lv1+でのみ有効になる', () => {
+    const base = createBuild({
+      weapon: {
+        weaponTypeId: 'dual_blades',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 0,
+        sharpnessId: 'yellow',
+      },
+    })
+
+    // 前提なしでは無我の境地・千刃の身躱しⅡは効果0
+    const inactive = calculateExpectedValue(WILDS_DATASET, {
+      ...base,
+      skills: {
+        antivirus: { level: 3, uptime: 1 },
+        seregios_tenacity: { level: 2, uptime: 1 },
+      },
+    })
+    expect(inactive.effectiveAttack).toBeCloseTo(200, 6)
+    expect(inactive.effectiveAffinity).toBeCloseTo(0, 6)
+
+    // 前提ありでは黒蝕一体Ⅰ(会心+15%) + 無我Lv3(会心+10%) = +25%、巧撃Lv5(攻+30) + 千刃Ⅱ(×1.05) = 240
+    const active = calculateExpectedValue(WILDS_DATASET, {
+      ...base,
+      skills: {
+        black_eclipse: { level: 1, uptime: 1 },
+        antivirus: { level: 3, uptime: 1 },
+        adrenaline_rush: { level: 5, uptime: 1 },
+        seregios_tenacity: { level: 2, uptime: 1 },
+      },
+    })
+    expect(active.effectiveAffinity).toBeCloseTo(25, 6)
+    expect(active.effectiveAttack).toBeCloseTo(200 * 1.05 + 30, 6)
+
+    // 千刃の身躱しⅠ（延長のみ）は直接ステータス変化なし
+    const tier1Only = calculateExpectedValue(WILDS_DATASET, {
+      ...base,
+      skills: {
+        adrenaline_rush: { level: 1, uptime: 1 },
+        seregios_tenacity: { level: 1, uptime: 1 },
+      },
+    })
+    expect(tier1Only.effectiveAttack).toBeCloseTo(210, 6)
+  })
 })

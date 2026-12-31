@@ -54,6 +54,16 @@ describe('i18n 翻訳データ整合性', () => {
           skill.uptimeHint,
         )
       }
+      if (skill.levelLabels) {
+        expect(
+          en.levelLabels,
+          `skill levelLabels length: ${skill.id}`,
+        ).toHaveLength(skill.levelLabels.length)
+        expect(
+          en.levelLabels,
+          `skill levelLabels untranslated: ${skill.id}`,
+        ).not.toEqual(skill.levelLabels)
+      }
     }
     for (const preset of WILDS_DATASET.presets) {
       const en = localizePreset(preset, 'en')

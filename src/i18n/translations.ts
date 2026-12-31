@@ -99,6 +99,7 @@ const EN_SKILLS: Readonly<
       readonly name: string
       readonly description: string
       readonly uptimeHint?: string
+      readonly levelLabels?: readonly string[]
     }
   >
 > = {
@@ -189,6 +190,107 @@ const EN_SKILLS: Readonly<
     uptimeHint:
       'Low = rarely hit or heals immediately / High = chip damage leaves red gauge',
   },
+  adrenaline_rush: {
+    name: 'Adrenaline Rush',
+    description:
+      'Boosts raw attack for 30s after a well-timed evade.',
+    uptimeHint:
+      'Low = few evade triggers / High = consistently lands perfect evades',
+  },
+  antivirus: {
+    name: 'Antivirus',
+    description:
+      'Speeds up Frenzy recovery and adds bonus affinity when overcome (requires Black Eclipse Lv1+).',
+    uptimeHint:
+      'Match your Black Eclipse overcome uptime (inactive while Black Eclipse is Lv0)',
+  },
+  black_eclipse: {
+    name: "Black Eclipse (Gore Magala's Tyranny)",
+    description:
+      'Boosts affinity and attack when overcoming Frenzy (I: 2pc Aff +15% / II: 4pc Atk +15, Aff +15%; excludes infected +10; use Antivirus skill for its bonus).',
+    uptimeHint:
+      'Low = slow Frenzy clears / High = clears quickly and stays in overcome state',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  burst_boost: {
+    name: "Burst Boost (Ebony Odogaron's Power)",
+    description:
+      'Enhances Burst raw attack and duration (I: 2pc Atk +8, +1s / II: 4pc Atk +18, +2s; requires Burst Lv1+).',
+    uptimeHint: 'Match your Burst uptime (inactive while Burst is Lv0)',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  mutual_hostility: {
+    name: 'Mutual Hostility (Gogmapocalypse)',
+    description:
+      'Boosts element while the monster is enraged (I: 2pc ×1.20+20 / II: 4pc ×1.30+40; II barrier excluded).',
+    uptimeHint:
+      'Same as Agitator. Low = short enrage windows / High = enrages often',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  azure_bolt: {
+    name: "Azure Bolt (Leviathan's Fury)",
+    description:
+      'Grants +15% affinity after buildup (I: 2pc 20s / II: 4pc 30s; bonus thunder hit excluded — reflect duration via uptime).',
+    uptimeHint:
+      'Low = long cooldown or downtime / High = II or constant hits for high uptime',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  binding_counter: {
+    name: "Binding Counter (Jin Dahaad's Revolt)",
+    description:
+      'Boosts attack after escaping binds/blights or winning a Power Clash (I: 2pc +25 / II: 4pc +50, ~90s).',
+    uptimeHint:
+      'Low = rare triggers / High = frequent Power Clashes or bind/blight matchups',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  powerhouse: {
+    name: "Powerhouse (Doshaguma's Might)",
+    description:
+      'Boosts raw attack after a Power Clash or Offset Attack (I: 2pc +10 / II: 4pc +25, 180s).',
+    uptimeHint:
+      'Low = few clashes or offsets / High = consistently lands offsets or clashes',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  protein_fiend: {
+    name: "Protein Fiend (Xu Wu's Vigor)",
+    description:
+      'Boosts raw attack after consuming meat items like Well-done Steak (I: 2pc +15 / II: 4pc +25).',
+    uptimeHint:
+      'Low = rarely refreshes / High = refreshes before engagements and transitions',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  seregios_tenacity: {
+    name: "Seregios's Tenacity",
+    description:
+      'Enhances Adrenaline Rush (I: 2pc duration extension only / II: 4pc ~×1.05 raw on re-evade; requires Adrenaline Rush Lv1+).',
+    uptimeHint:
+      'Reflect I duration extension in Adrenaline Rush uptime; set II re-evade uptime here (inactive while Adrenaline Rush is Lv0)',
+    levelLabels: ['I (2pc)', 'II (4pc)'],
+  },
+  lords_soul: {
+    name: "Guts (Tenacity) (Lord's Soul)",
+    description:
+      '3-piece group skill. Survive one fatal hit; grants Atk ×1.05 (-5% Def) before triggering.',
+    uptimeHint:
+      'Low = pops Guts early / High = rarely triggers, keeping +5% attack active',
+    levelLabels: ['3pc'],
+  },
+  lords_fury: {
+    name: "Resuscitate (Lord's Fury)",
+    description:
+      '3-piece group skill. Boosts raw attack by +10 while afflicted with ailments/blights (excludes overcome Frenzy).',
+    uptimeHint:
+      'Low = rarely afflicted / High = maintains self-inflicted or frequent blights',
+    levelLabels: ['3pc'],
+  },
+  fortifying_pelt: {
+    name: 'Fortify (Fortifying Pelt)',
+    description:
+      '3-piece group skill. Boosts raw attack by ×1.10 per cart (up to ×1.21; Lv1 = 1 cart / Lv2 = 2 carts).',
+    uptimeHint:
+      'Defaults to 0% (no-cart run). Set to 100% to preview post-cart attack.',
+    levelLabels: ['1 cart (3pc)', '2 carts (3pc)'],
+  },
 }
 
 const EN_PRESETS: Readonly<
@@ -203,22 +305,27 @@ const EN_PRESETS: Readonly<
   crit_balance: {
     name: 'Affinity Balance',
     description:
-      'White-sharpness raw build with Critical Boost, Agitator, Weakness Exploit, Maximum Might, and Burst.',
+      'White-sharpness raw Long Sword combining Critical Boost, WEX, Agitator, Maximum Might, Black Eclipse I, Antivirus, and Lord\'s Soul.',
   },
   element_crit: {
     name: 'Element Crit',
     description:
-      'Fast-hitting (MV20) build combining Element Attack, Critical Element, Burst, and Coalescence.',
+      'Fast-hitting (MV20) Dual Blades stacking Element Attack, Critical Element, Burst 5, Coalescence, Black Eclipse I, and Mutual Hostility I.',
   },
   overcap_demo: {
     name: 'Overcap Affinity',
     description:
-      'Stacks affinity past 100% to showcase how Cut Priority catches wasted affinity.',
+      'Realistic overcap: 100% from skills (Black Eclipse I + Antivirus 3 + WEX 5 + Agitator 5 + Max Might 3) plus 5% weapon affinity and 25% wound hits.',
   },
   guard_raw: {
     name: 'Guard Raw',
     description:
-      'Raw-focused lance setup built around Offensive Guard and Attack Boost Lv5.',
+      'Raw-focused Lance pairing Offensive Guard, Attack Boost Lv5, and Lord\'s Soul with Burst Boost I.',
+  },
+  evade_rush: {
+    name: 'Evade Rush',
+    description:
+      'Evade-focused Switch Axe built around Adrenaline Rush Lv5 and Seregios\'s Tenacity II (4pc) with Counterstrike, Agitator, and WEX.',
   },
 }
 
@@ -314,7 +421,7 @@ export const UI_TEXT = {
     languageLabel: '表示言語',
 
     weaponStatusTitle: '武器ステータス',
-    templatesLabel: 'テンプレート',
+    templatesLabel: '構成サンプル',
     weaponTypeLabel: '武器種',
     displayedAttackLabel: '表示攻撃力',
     baseAttackLabel: '基礎攻撃力',
@@ -408,12 +515,25 @@ export const UI_TEXT = {
     resetAllSkills: 'スキル全リセット',
     filterActiveOnly: '発動中のみ',
     filterHideUnavailable: '非対応を隠す',
+    skillCategoryTabAria: 'スキルカテゴリ切替',
+    skillTabAll: 'すべて',
+    skillTabAlways: '常時',
+    skillTabConditional: '条件付き',
+    skillTabSeries: 'シリーズ',
+    skillTabGroup: 'グループ',
+    skillUptimeToggle: '発動率 {percent}%',
+    skillUptimeToggleAria: '{skill}の発動率スライダーを開閉',
     noMatchingSkills:
       '条件に一致するスキルがありません。上の絞り込みを解除してください。',
     alwaysSkillsHeading: '常時発動スキル（発動率 100% 固定）',
     conditionalSkillsHeading: '条件付きスキル（0〜100% 発動率スライダー）',
+    seriesSkillsHeading: 'シリーズスキル（2部位 / 4部位）',
+    groupSkillsHeading: 'グループスキル（3部位）',
+    categorySeriesBadge: 'シリーズ',
+    categoryGroupBadge: 'グループ',
     unavailableForWeapon: '{weapon}非対応',
     unavailableForElementless: '無属性非対応',
+    unavailableRequiresSkill: '{skill} Lv1+が必要',
     currentWeaponFallback: '現武器種',
     maxLvGroupBonus: '{weapon}の最大Lv{lv}補正:',
     decreaseLevelAria: '{skill}のレベルを1下げる',
@@ -452,6 +572,8 @@ export const UI_TEXT = {
     cutEmpty:
       '発動中のスキルがありません。左のパネルでスキルレベルを上げるとランキングが表示されます。',
     cutAction: '1Lv下げる',
+    rankingShowAll: 'すべて表示（残り {count} 件）',
+    rankingShowTop: '上位 {count} 件のみ表示',
 
     addLead:
       '上のスキルほど、1Lv足した際の火力上昇が大きい（未発動スキルも設定発動率で試算）',
@@ -474,9 +596,15 @@ export const UI_TEXT = {
     footerBullet4:
       '遠距離武器（ライトボウガン・ヘビィボウガン・弓）では斬れ味補正を 1.00 固定とし、散弾・接撃ビンは遠すぎ（白照準）、その他は近すぎ（白照準）の物理減衰のみ適用します（射程外 OUT OF RANGE・弾／ビン固有倍率は対象外）。',
     footerDisclaimer:
-      '非公式ファンメイドツールです。「モンスターハンター」「モンハン」は株式会社カプコンの登録商標です。公式非公開の計算式・補正値・武器種グループ分け・一時バフ加算値・距離補正の扱い等は、一般的な公開・検証情報をもとに独自整理した目安・近似仕様であり、アップデート等で実仕様と異なる場合があります（確認中: Steam 版 Ver. 1.043.00.00 時点）。',
+      '非公式ファンメイドツールです。「モンスターハンター」「モンハン」は株式会社カプコンの登録商標です。公式非公開の計算式・補正値・武器種グループ分け・一時バフ加算値・距離補正の扱い等は、一般的な公開・検証情報をもとに独自整理した目安・近似仕様であり、アップデート等で実仕様と異なる場合があります（参考時点: Steam 版 Ver. 1.043.00.00）。',
     footerAuthorPrefix: '制作・管理：bogey1301',
     footerXLinkAria: 'bogey1301 の X プロフィールを開く',
+    changelogLink: '更新履歴',
+    changelogLinkAria: 'バージョン {version} の更新履歴を開く',
+    changelogTitle: '更新履歴',
+    changelogLatestBadge: '最新',
+    changelogClose: '閉じる',
+    changelogUpdatedNote: '最終更新: {date}',
   },
   en: {
     pageTitle: 'MH Damage Efficiency Simulator | Expected Value & Skill Ranking',
@@ -488,7 +616,7 @@ export const UI_TEXT = {
     languageLabel: 'Language',
 
     weaponStatusTitle: 'Weapon Stats',
-    templatesLabel: 'Presets',
+    templatesLabel: 'Sample Builds',
     weaponTypeLabel: 'Weapon Type',
     displayedAttackLabel: 'Displayed Attack',
     baseAttackLabel: 'True Raw Attack',
@@ -583,12 +711,25 @@ export const UI_TEXT = {
     resetAllSkills: 'Reset All Skills',
     filterActiveOnly: 'Active Only',
     filterHideUnavailable: 'Hide Unavailable',
+    skillCategoryTabAria: 'Skill category filter',
+    skillTabAll: 'All',
+    skillTabAlways: 'Always-On',
+    skillTabConditional: 'Conditional',
+    skillTabSeries: 'Set',
+    skillTabGroup: 'Group',
+    skillUptimeToggle: 'Uptime {percent}%',
+    skillUptimeToggleAria: 'Toggle uptime slider for {skill}',
     noMatchingSkills:
       'No skills match the current filters. Clear the toggles above.',
     alwaysSkillsHeading: 'Always-On Skills (Fixed 100% Uptime)',
     conditionalSkillsHeading: 'Conditional Skills (0–100% Uptime Slider)',
+    seriesSkillsHeading: 'Set Bonus Skills (2pc / 4pc)',
+    groupSkillsHeading: 'Group Skills (3pc)',
+    categorySeriesBadge: 'Set',
+    categoryGroupBadge: 'Group',
     unavailableForWeapon: 'Not for {weapon}',
     unavailableForElementless: 'Elemental only',
+    unavailableRequiresSkill: 'Requires {skill} Lv1+',
     currentWeaponFallback: 'this weapon',
     maxLvGroupBonus: '{weapon} Lv{lv} max:',
     decreaseLevelAria: 'Decrease {skill} level by 1',
@@ -627,6 +768,8 @@ export const UI_TEXT = {
     cutEmpty:
       'No active skills. Increase skill levels on the left panel to see rankings.',
     cutAction: '-1 Lv',
+    rankingShowAll: 'Show all ({count} more)',
+    rankingShowTop: 'Show top {count} only',
 
     addLead:
       'Top skills gain the most DPS when raised by 1 Lv (Lv0 skills use their configured uptime)',
@@ -649,9 +792,15 @@ export const UI_TEXT = {
     footerBullet4:
       'Ranged weapons (LBG, HBG, Bow) fix sharpness at 1.00 and apply white-reticle raw falloff only (too far for Spread / Close-range Coating; too close for others). OUT OF RANGE and intrinsic ammo/coating multipliers are excluded.',
     footerDisclaimer:
-      'Unofficial fan-made tool. "Monster Hunter" is a registered trademark of Capcom Co., Ltd. Undisclosed formulas, multipliers, weapon-groupings, buff values, and distance rules are approximate models based on publicly shared testing and may differ after game updates (checked: Steam Ver. 1.043.00.00).',
+      'Unofficial fan-made tool. "Monster Hunter" is a registered trademark of Capcom Co., Ltd. Undisclosed formulas, multipliers, weapon-groupings, buff values, and distance rules are approximate models based on publicly shared testing and may differ after game updates (reference: Steam Ver. 1.043.00.00).',
     footerAuthorPrefix: 'Created by bogey1301',
     footerXLinkAria: 'Open bogey1301 on X',
+    changelogLink: 'Changelog',
+    changelogLinkAria: 'Open changelog for version {version}',
+    changelogTitle: 'Changelog',
+    changelogLatestBadge: 'Latest',
+    changelogClose: 'Close',
+    changelogUpdatedNote: 'Updated: {date}',
   },
 } as const
 

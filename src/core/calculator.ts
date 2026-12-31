@@ -13,33 +13,49 @@ import type {
 
 /**
  * スキル効果の合算値を保持する内部用型。
+ * 割合補正（attackMultiplier / elementMultiplier）は独立乗算で保持する。
  */
 interface EffectTotals {
   readonly attackFlat: number
-  readonly attackPercent: number
+  readonly attackMultiplier: number
   readonly affinity: number
   readonly criticalMultiplierBonus: number
   readonly elementFlat: number
-  readonly elementPercent: number
+  readonly elementMultiplier: number
   readonly criticalElementBonus: number
 }
 
 /**
- * 確率的に ON/OFF が揺らぐ条件付きスキル1件分の内部用型。
+ * 確率的に ON/OFF が揺らぐスキルの DP 状態バケット。
+ * 会心率合計（および会心倍率変化）ごとに確率と、
+ * 乗算寄与・固定加算寄与の重み付き和を保持する。
  */
-interface ProbabilisticSkill {
-  readonly effect: SkillEffect
-  /** 発動確率（0 < uptime < 1） */
-  readonly uptime: number
+interface ProbabilisticBucket {
+  /** このバケットに到達する確率の合計 */
+  prob: number
+  /** Σ (probability * このバケットに到達するまでの攻撃乗算倍率) */
+  attackMultSum: number
+  /** Σ (probability * このバケットに到達するまでの攻撃固定加算) */
+  attackFlatSum: number
+  /** Σ (probability * このバケットに到達するまでの属性乗算倍率) */
+  elementMultSum: number
+  /** Σ (probability * このバケットに到達するまでの属性固定加算) */
+  elementFlatSum: number
+  /** クランプ前の会心率合計 */
+  readonly affinity: number
+  /** 物理会心ダメージ倍率加算値 */
+  readonly criticalMultiplierBonus: number
+  /** 属性会心ダメージ倍率加算値 */
+  readonly criticalElementBonus: number
 }
 
 const ZERO_TOTALS: EffectTotals = {
   attackFlat: 0,
-  attackPercent: 0,
+  attackMultiplier: 1,
   affinity: 0,
   criticalMultiplierBonus: 0,
   elementFlat: 0,
-  elementPercent: 0,
+  elementMultiplier: 1,
   criticalElementBonus: 0,
 }
 
@@ -75,16 +91,19 @@ export function createDefaultSkillStates(
 
 /**
  * 合算値に1スキル分の効果を加えた新しい EffectTotals を返す（イミュータブル更新）。
+ * 攻撃力・属性値の割合補正はそれぞれ独立に乗算する。
  */
 function addEffect(totals: EffectTotals, effect: SkillEffect): EffectTotals {
   return {
     attackFlat: totals.attackFlat + (effect.attackFlat ?? 0),
-    attackPercent: totals.attackPercent + (effect.attackPercent ?? 0),
+    attackMultiplier:
+      totals.attackMultiplier * (1 + (effect.attackPercent ?? 0) / 100),
     affinity: totals.affinity + (effect.affinity ?? 0),
     criticalMultiplierBonus:
       totals.criticalMultiplierBonus + (effect.criticalMultiplierBonus ?? 0),
     elementFlat: totals.elementFlat + (effect.elementFlat ?? 0),
-    elementPercent: totals.elementPercent + (effect.elementPercent ?? 0),
+    elementMultiplier:
+      totals.elementMultiplier * (1 + (effect.elementPercent ?? 0) / 100),
     criticalElementBonus:
       totals.criticalElementBonus + (effect.criticalElementBonus ?? 0),
   }
@@ -224,18 +243,37 @@ export function isElementOnlySkill(
 }
 
 /**
- * 現在の武器種および無属性状態に対して、スキルが有効（実効性あり）かを判定する。
+ * 前提スキル（requiredSkillId）が現在のビルドで発動中（Lv1以上）かを判定する。
+ * requiredSkillId が未指定、または buildSkills が未指定の場合は true を返す。
+ */
+export function isRequiredSkillActive(
+  skillDef: SkillDefinition,
+  buildSkills?: BuildConfig['skills'],
+): boolean {
+  if (!skillDef.requiredSkillId || !buildSkills) {
+    return true
+  }
+  const requiredState = buildSkills[skillDef.requiredSkillId]
+  return (requiredState?.level ?? 0) > 0
+}
+
+/**
+ * 現在の武器種・無属性状態・前提スキルに対して、スキルが有効（実効性あり）かを判定する。
  * 足し算ランキングの除外判定と SkillPanel の絞り込みで同一ルールを共有する。
  */
 export function isSkillEffectiveForBuild(
   skillDef: SkillDefinition,
   weaponType: WeaponTypeDefinition | undefined,
   isElementless: boolean,
+  buildSkills?: BuildConfig['skills'],
 ): boolean {
   if (!isSkillAvailableForWeaponType(skillDef, weaponType)) {
     return false
   }
   if (isElementless && isElementOnlySkill(skillDef, weaponType)) {
+    return false
+  }
+  if (!isRequiredSkillActive(skillDef, buildSkills)) {
     return false
   }
   return true
@@ -292,14 +330,17 @@ function calcElementCriticalFactor(
 /**
  * ビルド構成と作品データから、発動率を考慮した厳密な物理・属性期待値を計算する。
  *
- * 条件付きスキル同士は独立に発動するとみなし、ON/OFF の全組み合わせを
- * 再帰DFSで走査して確率加重平均を算出する。
- * これにより、複数スキル重複時の「100%超過（過剰会心）ロス」を
- * 物理の超会心・属性の会心撃【属性】の双方へ正確に反映できる。
+ * 条件付きスキル同士は独立に発動するとみなし、次の2段階で厳密解を高速算出する:
+ * 1. 会心率・会心倍率を変化させない確率付きスキルは、期待値の独立性（乗算の積の期待値＝期待値の積、
+ *    固定加算の和の期待値＝期待値の和）により平均倍率・平均加算へ直接畳み込む（100% 厳密）。
+ * 2. 会心率・会心倍率を変化させる確率付きスキルは、(会心率, 物理会心倍率, 属性会心倍率) を
+ *    キーにした DP バケットで畳み込み、確率と乗算倍率・固定加算の重み付き和を厳密追跡する。
+ * これにより、シリーズ・グループスキルを含む多数の条件付きスキルを同時発動しても
+ * 2^k の組み合わせ爆発を起こさず、会心100%超過ロスを物理・属性双方へ正確に反映できる。
  *
  * 計算式（1状態あたり／公式非公開のため一般的な公開・検証情報に基づく近似式）:
- *   攻撃力 = 基礎攻撃力 * (1 + 攻撃割合補正 / 100) + 攻撃固定加算 + 一時バフ固定加算
- *   属性値 = 素の属性値 > 0 ? 素の属性値 * (1 + 属性割合補正 / 100) + 属性固定加算 : 0
+ *   攻撃力 = 基礎攻撃力 * Π(1 + 攻撃割合補正_i / 100) + Σ攻撃固定加算_i + 一時バフ固定加算
+ *   属性値 = 素の属性値 > 0 ? 素の属性値 * Π(1 + 属性割合補正_i / 100) + Σ属性固定加算_i : 0
  *   物理生期待値 = 攻撃力 * 物理斬れ味 * 物理会心期待倍率
  *   物理期待ダメ = 物理生期待値 * 物理距離倍率 * (MV / 100) * (物理肉質 / 100)
  *   属性期待ダメ = (属性値 / 10) * 属性斬れ味 * 属性会心期待倍率 * (属性肉質 / 100)
@@ -344,12 +385,24 @@ export function calculateExpectedValue(
   const motionFactor = Math.max(0, build.target.motionValue) / 100
   const rawHitzoneFactor = clamp(build.target.rawHitzone, 0, 100) / 100
   const elementHitzoneFactor = clamp(build.target.elementHitzone, 0, 100) / 100
+  const hasElement = build.weapon.baseElement > 0
 
-  // 常時発動するスキル効果は先にまとめ、確率分岐（2^k）の対象を最小化する
+  // 常時発動するスキル効果と、会心に影響しない確率付きスキルの独立期待値（乗算・固定加算）を先にまとめる
   let baseTotals = ZERO_TOTALS
-  const probabilisticSkills: ProbabilisticSkill[] = []
+  let independentAttackMult = 1
+  let independentAttackFlat = 0
+  let independentElementMult = 1
+  let independentElementFlat = 0
+  const dependentBranches: Array<
+    readonly { readonly prob: number; readonly effect: SkillEffect }[]
+  > = []
 
   for (const skillDef of dataset.skills) {
+    // 前提スキル（例: 連撃強化における連撃）が Lv0 なら効果なし
+    if (!isRequiredSkillActive(skillDef, build.skills)) {
+      continue
+    }
+
     const state = build.skills[skillDef.id]
     if (!state) {
       continue
@@ -367,20 +420,27 @@ export function calculateExpectedValue(
     if (effectiveUptime <= 0) {
       continue
     }
+
+    const woundBonus = effect.woundAffinityBonus ?? 0
+    const affectsCrit =
+      (effect.affinity ?? 0) !== 0 ||
+      (effect.criticalMultiplierBonus ?? 0) !== 0 ||
+      (effect.criticalElementBonus ?? 0) !== 0 ||
+      (woundBonus !== 0 && woundUptime > 0)
+
     if (effectiveUptime >= 1) {
-      // 傷口ボーナスを持つスキルは、傷口攻撃率に応じて通常発動／傷口発動の2分岐にする
-      if ((effect.woundAffinityBonus ?? 0) !== 0 && woundUptime > 0) {
+      if (woundBonus !== 0 && woundUptime > 0) {
         if (woundUptime >= 1) {
           baseTotals = addEffect(baseTotals, {
             ...effect,
-            affinity: (effect.affinity ?? 0) + (effect.woundAffinityBonus ?? 0),
+            affinity: (effect.affinity ?? 0) + woundBonus,
           })
         } else {
           baseTotals = addEffect(baseTotals, effect)
-          probabilisticSkills.push({
-            effect: { affinity: effect.woundAffinityBonus },
-            uptime: woundUptime,
-          })
+          dependentBranches.push([
+            { prob: 1 - woundUptime, effect: {} },
+            { prob: woundUptime, effect: { affinity: woundBonus } },
+          ])
         }
       } else {
         baseTotals = addEffect(baseTotals, effect)
@@ -388,7 +448,137 @@ export function calculateExpectedValue(
       continue
     }
 
-    probabilisticSkills.push({ effect, uptime: effectiveUptime })
+    // 会心率・会心倍率に影響しない条件付きスキルは独立性により平均乗算・平均加算へ厳密畳み込みできる
+    if (!affectsCrit) {
+      const atkPct = effect.attackPercent ?? 0
+      if (atkPct !== 0) {
+        independentAttackMult *= 1 + (effectiveUptime * atkPct) / 100
+      }
+      independentAttackFlat += effectiveUptime * (effect.attackFlat ?? 0)
+      if (hasElement) {
+        const elemPct = effect.elementPercent ?? 0
+        if (elemPct !== 0) {
+          independentElementMult *= 1 + (effectiveUptime * elemPct) / 100
+        }
+        independentElementFlat += effectiveUptime * (effect.elementFlat ?? 0)
+      }
+      continue
+    }
+
+    if (woundBonus !== 0 && woundUptime > 0) {
+      // 3分岐: 未発動 / 通常発動（傷口なし） / 傷口発動
+      const woundEffect: SkillEffect = {
+        ...effect,
+        affinity: (effect.affinity ?? 0) + woundBonus,
+      }
+      dependentBranches.push([
+        { prob: 1 - effectiveUptime, effect: {} },
+        { prob: effectiveUptime * (1 - woundUptime), effect },
+        { prob: effectiveUptime * woundUptime, effect: woundEffect },
+      ])
+      continue
+    }
+
+    dependentBranches.push([
+      { prob: 1 - effectiveUptime, effect: {} },
+      { prob: effectiveUptime, effect },
+    ])
+  }
+
+  const baseAttackScaled =
+    build.weapon.baseAttack *
+    baseTotals.attackMultiplier *
+    independentAttackMult
+  const baseAttackFlatTotal =
+    baseTotals.attackFlat + bonusAttackFlat + independentAttackFlat
+
+  const baseElementScaled = hasElement
+    ? build.weapon.baseElement *
+      baseTotals.elementMultiplier *
+      independentElementMult
+    : 0
+  const baseElementFlatTotal = hasElement
+    ? baseTotals.elementFlat + independentElementFlat
+    : 0
+
+  // DP で会心依存の確率分岐を畳み込む（キーは会心率と会心倍率加算の組）
+  const makeKey = (
+    affinity: number,
+    criticalMultiplierBonus: number,
+    criticalElementBonus: number,
+  ): string => `${affinity}|${criticalMultiplierBonus}|${criticalElementBonus}`
+
+  let buckets = new Map<string, ProbabilisticBucket>()
+  buckets.set(
+    makeKey(
+      build.weapon.baseAffinity + baseTotals.affinity,
+      baseTotals.criticalMultiplierBonus,
+      baseTotals.criticalElementBonus,
+    ),
+    {
+      prob: 1,
+      attackMultSum: 1,
+      attackFlatSum: 0,
+      elementMultSum: 1,
+      elementFlatSum: 0,
+      affinity: build.weapon.baseAffinity + baseTotals.affinity,
+      criticalMultiplierBonus: baseTotals.criticalMultiplierBonus,
+      criticalElementBonus: baseTotals.criticalElementBonus,
+    },
+  )
+
+  for (const branchOptions of dependentBranches) {
+    const nextBuckets = new Map<string, ProbabilisticBucket>()
+    for (const bucket of buckets.values()) {
+      for (const option of branchOptions) {
+        if (option.prob <= 0) {
+          continue
+        }
+        const nextProb = bucket.prob * option.prob
+        const nextAffinity = bucket.affinity + (option.effect.affinity ?? 0)
+        const nextCritMultBonus =
+          bucket.criticalMultiplierBonus +
+          (option.effect.criticalMultiplierBonus ?? 0)
+        const nextCritElemBonus =
+          bucket.criticalElementBonus +
+          (option.effect.criticalElementBonus ?? 0)
+        const optAtkMult = 1 + (option.effect.attackPercent ?? 0) / 100
+        const optAtkFlat = option.effect.attackFlat ?? 0
+        const optElemMult = hasElement
+          ? 1 + (option.effect.elementPercent ?? 0) / 100
+          : 1
+        const optElemFlat = hasElement ? (option.effect.elementFlat ?? 0) : 0
+
+        const addAtkMultSum = option.prob * bucket.attackMultSum * optAtkMult
+        const addAtkFlatSum =
+          option.prob * (bucket.attackFlatSum + bucket.prob * optAtkFlat)
+        const addElemMultSum = option.prob * bucket.elementMultSum * optElemMult
+        const addElemFlatSum =
+          option.prob * (bucket.elementFlatSum + bucket.prob * optElemFlat)
+
+        const key = makeKey(nextAffinity, nextCritMultBonus, nextCritElemBonus)
+        const existing = nextBuckets.get(key)
+        if (existing) {
+          existing.prob += nextProb
+          existing.attackMultSum += addAtkMultSum
+          existing.attackFlatSum += addAtkFlatSum
+          existing.elementMultSum += addElemMultSum
+          existing.elementFlatSum += addElemFlatSum
+        } else {
+          nextBuckets.set(key, {
+            prob: nextProb,
+            attackMultSum: addAtkMultSum,
+            attackFlatSum: addAtkFlatSum,
+            elementMultSum: addElemMultSum,
+            elementFlatSum: addElemFlatSum,
+            affinity: nextAffinity,
+            criticalMultiplierBonus: nextCritMultBonus,
+            criticalElementBonus: nextCritElemBonus,
+          })
+        }
+      }
+    }
+    buckets = nextBuckets
   }
 
   let weightedAttack = 0
@@ -400,95 +590,50 @@ export function calculateExpectedValue(
   let weightedRawDamage = 0
   let weightedElementDamage = 0
 
-  // 状態ごとの確率を掛けながら期待値を累積する（中間配列を作らないため省メモリ）
-  const walkStates = (
-    index: number,
-    probability: number,
-    totals: EffectTotals,
-  ): void => {
-    if (index === probabilisticSkills.length) {
-      const attack =
-        build.weapon.baseAttack * (1 + totals.attackPercent / 100) +
-        totals.attackFlat +
-        bonusAttackFlat
-      const element =
-        build.weapon.baseElement > 0
-          ? build.weapon.baseElement * (1 + totals.elementPercent / 100) +
-            totals.elementFlat
-          : 0
-      const affinity = clamp(
-        build.weapon.baseAffinity + totals.affinity,
-        -100,
-        100,
-      )
-      const criticalMultiplier =
-        dataset.baseCriticalMultiplier + totals.criticalMultiplierBonus
-      const criticalElementMultiplier = 1 + totals.criticalElementBonus
+  for (const bucket of buckets.values()) {
+    const attackSum =
+      baseAttackScaled * bucket.attackMultSum +
+      bucket.prob * baseAttackFlatTotal +
+      bucket.attackFlatSum
+    const elementSum = hasElement
+      ? baseElementScaled * bucket.elementMultSum +
+        bucket.prob * baseElementFlatTotal +
+        bucket.elementFlatSum
+      : 0
+    const affinity = clamp(bucket.affinity, -100, 100)
+    const criticalMultiplier =
+      dataset.baseCriticalMultiplier + bucket.criticalMultiplierBonus
+    const criticalElementMultiplier = 1 + bucket.criticalElementBonus
 
-      const rawCritFactor = calcRawCriticalFactor(
-        affinity,
-        criticalMultiplier,
-        dataset.negativeCriticalMultiplier,
-      )
-      const elementCritFactor = calcElementCriticalFactor(
-        affinity,
-        criticalElementMultiplier,
-      )
-
-      const rawEffectiveValue = attack * sharpness.rawMultiplier * rawCritFactor
-      const rawDamage =
-        rawEffectiveValue *
-        distanceMultiplier *
-        motionFactor *
-        rawHitzoneFactor
-      const elementDamage =
-        (element / 10) *
-        sharpness.elementMultiplier *
-        elementCritFactor *
-        elementHitzoneFactor
-
-      weightedAttack += probability * attack
-      weightedElement += probability * element
-      weightedAffinity += probability * affinity
-      weightedCriticalMultiplier += probability * criticalMultiplier
-      weightedCriticalElementMultiplier +=
-        probability * criticalElementMultiplier
-      weightedRawEffectiveValue += probability * rawEffectiveValue
-      weightedRawDamage += probability * rawDamage
-      weightedElementDamage += probability * elementDamage
-      return
-    }
-
-    const current = probabilisticSkills[index]
-    const woundBonus = current.effect.woundAffinityBonus ?? 0
-    if (woundBonus !== 0 && woundUptime > 0) {
-      // 3分岐: 未発動 / 通常発動（傷口なし） / 傷口発動
-      const activeTotals = addEffect(totals, current.effect)
-      const woundTotals = addEffect(activeTotals, { affinity: woundBonus })
-      walkStates(
-        index + 1,
-        probability * current.uptime * woundUptime,
-        woundTotals,
-      )
-      walkStates(
-        index + 1,
-        probability * current.uptime * (1 - woundUptime),
-        activeTotals,
-      )
-      walkStates(index + 1, probability * (1 - current.uptime), totals)
-      return
-    }
-    // 発動した場合の分岐
-    walkStates(
-      index + 1,
-      probability * current.uptime,
-      addEffect(totals, current.effect),
+    const rawCritFactor = calcRawCriticalFactor(
+      affinity,
+      criticalMultiplier,
+      dataset.negativeCriticalMultiplier,
     )
-    // 発動しなかった場合の分岐
-    walkStates(index + 1, probability * (1 - current.uptime), totals)
-  }
+    const elementCritFactor = calcElementCriticalFactor(
+      affinity,
+      criticalElementMultiplier,
+    )
 
-  walkStates(0, 1, baseTotals)
+    const rawEffectiveValueSum =
+      attackSum * sharpness.rawMultiplier * rawCritFactor
+    const rawDamageSum =
+      rawEffectiveValueSum * distanceMultiplier * motionFactor * rawHitzoneFactor
+    const elementDamageSum =
+      (elementSum / 10) *
+      sharpness.elementMultiplier *
+      elementCritFactor *
+      elementHitzoneFactor
+
+    weightedAttack += attackSum
+    weightedElement += elementSum
+    weightedAffinity += bucket.prob * affinity
+    weightedCriticalMultiplier += bucket.prob * criticalMultiplier
+    weightedCriticalElementMultiplier += bucket.prob * criticalElementMultiplier
+    weightedRawEffectiveValue += rawEffectiveValueSum
+    weightedRawDamage += rawDamageSum
+    weightedElementDamage += elementDamageSum
+  }
 
   return {
     effectiveAttack: weightedAttack,

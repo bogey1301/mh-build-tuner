@@ -239,4 +239,126 @@ describe('calculateAdditionRanking', () => {
       ).toBe(true)
     }
   })
+
+  it('前提スキル未発動の連撃強化は除外され、無属性時は宣戦呼応も除外される', () => {
+    const elementlessNoBurst: BuildConfig = {
+      gameId: 'wilds',
+      weapon: {
+        weaponTypeId: 'long_sword',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 0,
+        sharpnessId: 'white',
+      },
+      target: {
+        motionValue: 35,
+        rawHitzone: 55,
+        elementHitzone: 25,
+      },
+      skills: {},
+    }
+
+    const addNoBurst = calculateAdditionRanking(
+      WILDS_DATASET,
+      elementlessNoBurst,
+    )
+    expect(addNoBurst.some((i) => i.skillId === 'burst_boost')).toBe(false)
+    expect(addNoBurst.some((i) => i.skillId === 'mutual_hostility')).toBe(false)
+
+    // 連撃Lv1 + 属性武器なら連撃強化・宣戦呼応のどちらも候補に現れる
+    const elementalWithBurst: BuildConfig = {
+      ...elementlessNoBurst,
+      weapon: {
+        ...elementlessNoBurst.weapon,
+        baseElement: 300,
+      },
+      skills: {
+        burst: { level: 1, uptime: 0.8 },
+      },
+    }
+    const addWithBurst = calculateAdditionRanking(
+      WILDS_DATASET,
+      elementalWithBurst,
+    )
+    expect(addWithBurst.some((i) => i.skillId === 'burst_boost')).toBe(true)
+    expect(addWithBurst.some((i) => i.skillId === 'mutual_hostility')).toBe(true)
+
+    // 連撃強化Ⅱが有効な状態で連撃Lv1を下げると、連撃強化喪失分も含めて損失計算される
+    const withBurstBoost: BuildConfig = {
+      ...elementalWithBurst,
+      skills: {
+        burst: { level: 1, uptime: 1 },
+        burst_boost: { level: 2, uptime: 1 },
+      },
+    }
+    const cutRanking = calculateSubtractionRanking(
+      WILDS_DATASET,
+      withBurstBoost,
+    )
+    const cutBurst = cutRanking.find((i) => i.skillId === 'burst')!
+    const cutBurstOnly = calculateSubtractionRanking(WILDS_DATASET, {
+      ...elementalWithBurst,
+      skills: {
+        burst: { level: 1, uptime: 1 },
+      },
+    }).find((i) => i.skillId === 'burst')!
+    expect(cutBurst.lossRatePercent).toBeGreaterThan(
+      cutBurstOnly.lossRatePercent,
+    )
+  })
+
+  it('前提スキル未発動の無我の境地・千刃の身躱しは除外され、黒蝕一体削減時は無我喪失分も含む', () => {
+    const base: BuildConfig = {
+      gameId: 'wilds',
+      weapon: {
+        weaponTypeId: 'dual_blades',
+        baseAttack: 200,
+        baseAffinity: 0,
+        baseElement: 0,
+        sharpnessId: 'white',
+      },
+      target: {
+        motionValue: 20,
+        rawHitzone: 45,
+        elementHitzone: 20,
+      },
+      skills: {},
+    }
+
+    const addBase = calculateAdditionRanking(WILDS_DATASET, base)
+    expect(addBase.some((i) => i.skillId === 'antivirus')).toBe(false)
+    expect(addBase.some((i) => i.skillId === 'seregios_tenacity')).toBe(false)
+    expect(addBase.some((i) => i.skillId === 'adrenaline_rush')).toBe(true)
+
+    const withPrereqs: BuildConfig = {
+      ...base,
+      skills: {
+        black_eclipse: { level: 1, uptime: 1 },
+        adrenaline_rush: { level: 1, uptime: 1 },
+      },
+    }
+    const addWithPrereqs = calculateAdditionRanking(WILDS_DATASET, withPrereqs)
+    expect(addWithPrereqs.some((i) => i.skillId === 'antivirus')).toBe(true)
+    expect(addWithPrereqs.some((i) => i.skillId === 'seregios_tenacity')).toBe(
+      true,
+    )
+
+    // 黒蝕一体Ⅰ + 無我Lv3 のときに黒蝕一体を下げると、無我喪失分も含めて損失が大きくなる
+    const cutWithAntivirus = calculateSubtractionRanking(WILDS_DATASET, {
+      ...base,
+      skills: {
+        black_eclipse: { level: 1, uptime: 1 },
+        antivirus: { level: 3, uptime: 1 },
+      },
+    }).find((i) => i.skillId === 'black_eclipse')!
+    const cutBlackEclipseOnly = calculateSubtractionRanking(WILDS_DATASET, {
+      ...base,
+      skills: {
+        black_eclipse: { level: 1, uptime: 1 },
+      },
+    }).find((i) => i.skillId === 'black_eclipse')!
+    expect(cutWithAntivirus.lossRatePercent).toBeGreaterThan(
+      cutBlackEclipseOnly.lossRatePercent,
+    )
+  })
 })
