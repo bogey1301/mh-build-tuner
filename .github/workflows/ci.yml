@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint / Test / Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+
+      - name: 依存関係インストール
+        run: npm ci
+
+      - name: Lint 実行
+        run: npm run lint
+
+      - name: 単体テスト実行
+        run: npm test
+
+      - name: 型チェック＆本番ビルド
+        run: npm run build

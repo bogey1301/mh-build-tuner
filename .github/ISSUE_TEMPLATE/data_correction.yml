@@ -1,0 +1,31 @@
+name: データ・計算式の誤り報告 / Data & Formula Correction
+description: スキル効果値・武器係数・斬れ味補正などの誤りやアップデート更新を報告する
+title: "[Data] "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        スキル効果値・補正値・計算式の誤りや、ゲームアップデートに伴う変更点の報告用テンプレートです。
+        Use this template to report incorrect skill values, multipliers, or patch changes.
+  - type: input
+    id: game_version
+    attributes:
+      label: 対象ゲームバージョン / Game version
+      placeholder: "MH Wilds Ver. 1.043.00.00"
+    validations:
+      required: true
+  - type: textarea
+    id: target
+    attributes:
+      label: 該当項目 / Affected skill, weapon, or formula
+      placeholder: "例: 連撃（片手剣）/ 斬れ味補正（白）"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 現在の値と正しい値・根拠 / Current vs. expected value & source
+      description: 参考となる検証情報やゲーム内確認結果があれば記載してください。
+    validations:
+      required: true
