@@ -1,0 +1,47 @@
+name: 不具合報告 / Bug Report
+description: 画面表示・操作・計算ロジックの不具合を報告する / Report a UI or calculation bug
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不具合のご報告ありがとうございます。分かる範囲でご記入ください。
+        Thanks for reporting a bug! Please fill in as much detail as you can.
+  - type: textarea
+    id: summary
+    attributes:
+      label: 現象 / What happened
+      description: 発生した不具合の内容を簡潔に記載してください。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順 / Steps to reproduce
+      placeholder: |
+        1. 武器種を「...」に変更
+        2. スキル「...」を Lv... に設定
+        3. 「...」をクリック
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待する動作 / Expected behavior
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: 環境 / Environment
+      description: アプリバージョン（フッター左下・例 v1.1.0）、OS、ブラウザ
+      placeholder: "v1.1.0 / Windows 11 / Chrome"
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: スクリーンショット・補足 / Additional context
+    validations:
+      required: false
