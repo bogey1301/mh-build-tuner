@@ -1,37 +1,60 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { I18nContext, type I18nContextValue } from './context'
+import { getLocaleFromPathname, getPathnameForLocale } from './locale'
 import { UI_TEXT } from './translations'
 import type { Locale } from './types'
 
-const LOCALE_STORAGE_KEY = 'mh-build-tuner:locale:v1'
-
-function detectInitialLocale(): Locale {
-  try {
-    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY)
-    if (saved === 'ja' || saved === 'en') {
-      return saved
-    }
-  } catch {
-    // localStorage が使えない環境ではブラウザ言語判定へフォールバック
+function getInitialLocale(): Locale {
+  if (typeof window === 'undefined') {
+    return 'ja'
   }
-  if (typeof navigator !== 'undefined' && navigator.language) {
-    return navigator.language.toLowerCase().startsWith('ja') ? 'ja' : 'en'
-  }
-  return 'ja'
+  return getLocaleFromPathname(window.location.pathname)
 }
 
 export function I18nProvider({ children }: { readonly children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>(detectInitialLocale)
+  const [locale, setLocaleState] = useState<Locale>(getInitialLocale)
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
-    } catch {
-      // 保存失敗は無視
+    const handlePopState = () => {
+      setLocaleState(getLocaleFromPathname(window.location.pathname))
     }
+    window.addEventListener('popstate', handlePopState)
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+    }
+  }, [])
+
+  useEffect(() => {
     document.documentElement.lang = locale
     document.title = UI_TEXT[locale].pageTitle
   }, [locale])
+
+  const setLocale = useCallback(
+    (nextLocale: Locale) => {
+      if (nextLocale === locale) {
+        return
+      }
+      const nextPath = getPathnameForLocale(nextLocale)
+      if (
+        typeof window !== 'undefined' &&
+        window.location.pathname !== nextPath
+      ) {
+        window.history.pushState(
+          null,
+          '',
+          `${nextPath}${window.location.search}${window.location.hash}`,
+        )
+      }
+      setLocaleState(nextLocale)
+    },
+    [locale],
+  )
 
   const value = useMemo<I18nContextValue>(
     () => ({
@@ -39,7 +62,7 @@ export function I18nProvider({ children }: { readonly children: ReactNode }) {
       t: UI_TEXT[locale],
       setLocale,
     }),
-    [locale],
+    [locale, setLocale],
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

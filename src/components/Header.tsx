@@ -1,6 +1,12 @@
+import type { MouseEvent } from 'react'
 import type { GameDataset, GameId } from '../core/types'
 import { AVAILABLE_GAMES } from '../data'
-import { localizeGameName, useI18n } from '../i18n'
+import {
+  type Locale,
+  getPathnameForLocale,
+  localizeGameName,
+  useI18n,
+} from '../i18n'
 
 /**
  * Header コンポーネントが受け取る Props（引数オブジェクトの型）。
@@ -16,6 +22,23 @@ interface HeaderProps {
  */
 export function Header({ currentGame, onChangeGame }: HeaderProps) {
   const { locale, t, setLocale } = useI18n()
+
+  const handleLocaleClick = (
+    event: MouseEvent<HTMLAnchorElement>,
+    nextLocale: Locale,
+  ) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return
+    }
+    event.preventDefault()
+    setLocale(nextLocale)
+  }
 
   return (
     <header className="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur">
@@ -36,15 +59,15 @@ export function Header({ currentGame, onChangeGame }: HeaderProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* 言語切替（JA / EN） */}
-          <div
-            role="group"
+          <nav
             aria-label={t.languageLabel}
             className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5"
           >
-            <button
-              type="button"
-              aria-pressed={locale === 'ja'}
-              onClick={() => setLocale('ja')}
+            <a
+              href={getPathnameForLocale('ja')}
+              hrefLang="ja"
+              aria-current={locale === 'ja' ? 'page' : undefined}
+              onClick={(e) => handleLocaleClick(e, 'ja')}
               className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                 locale === 'ja'
                   ? 'bg-amber-500/20 text-amber-200'
@@ -52,11 +75,12 @@ export function Header({ currentGame, onChangeGame }: HeaderProps) {
               }`}
             >
               JA
-            </button>
-            <button
-              type="button"
-              aria-pressed={locale === 'en'}
-              onClick={() => setLocale('en')}
+            </a>
+            <a
+              href={getPathnameForLocale('en')}
+              hrefLang="en"
+              aria-current={locale === 'en' ? 'page' : undefined}
+              onClick={(e) => handleLocaleClick(e, 'en')}
               className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                 locale === 'en'
                   ? 'bg-amber-500/20 text-amber-200'
@@ -64,8 +88,8 @@ export function Header({ currentGame, onChangeGame }: HeaderProps) {
               }`}
             >
               EN
-            </button>
-          </div>
+            </a>
+          </nav>
 
           {/* 作品切替（将来のライズ・ワールド追加に対応） */}
           <label className="sr-only" htmlFor="game-selector">

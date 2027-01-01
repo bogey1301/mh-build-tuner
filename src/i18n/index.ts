@@ -1,5 +1,6 @@
 export { I18nProvider } from './I18nContext'
 export { useI18n } from './context'
+export { getLocaleFromPathname, getPathnameForLocale } from './locale'
 export {
   UI_TEXT,
   formatText,
